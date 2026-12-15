@@ -59,31 +59,41 @@ function handleTab(shiftKey) {
      * item above it the previous sibling of the next one.
      */
     const order = shiftKey ? [...items].reverse() : items;
+    const resultMap = new Map();
     let moved = false;
 
     for (const item of order) {
-        const changed = shiftKey
+        const result = shiftKey
             ? outdentListItem(item)
             : nestListItem(item);
 
-        if (changed) moved = true;
+        if (result) {
+            moved = true;
+            resultMap.set(item, result instanceof Node ? result : item);
+        }
     }
 
     /*
      * Each move restores the caret to the item it moved, which collapses a
      * multi-item selection onto the last one. Rebuilding the range over every
-     * item keeps the next Tab acting on all of them.
+     * moved block keeps the next Tab acting on all of them.
      */
     if (moved && items.length > 1) {
-        const range = document.createRange();
+        const resulting = items
+            .map((item) => resultMap.get(item) ?? item)
+            .filter((node) => node && node.isConnected);
 
-        range.setStartBefore(items[0]);
-        range.setEndAfter(items[items.length - 1]);
+        if (resulting.length > 0) {
+            const range = document.createRange();
 
-        const selection = window.getSelection();
+            range.setStartBefore(resulting[0]);
+            range.setEndAfter(resulting[resulting.length - 1]);
 
-        selection.removeAllRanges();
-        selection.addRange(range);
+            const selection = window.getSelection();
+
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
     }
 }
 

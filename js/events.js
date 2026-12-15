@@ -12,7 +12,7 @@ editor.addEventListener("input", (event) => {
      */
     if (
         event.inputType === "insertText" &&
-        event.data === " " &&
+        (event.data === " " || event.data === "\u00a0") &&
         !event.isComposing
     ) {
         applyTypedMarker();

@@ -554,6 +554,31 @@ function sanitizeRichText(doc) {
             element.remove();
         }
     }
+
+    /*
+     * Rich text clipboard payloads (especially OneNote and web pages) often
+     * wrap paragraphs or lists inside layout <div> containers. Unwrap divs
+     * whose only meaningful children are block elements so lines sit directly
+     * in the editor where list and marker editing expect them.
+     */
+    for (const div of [...doc.body.querySelectorAll("div")].reverse()) {
+        const meaningful = [...div.childNodes].filter(
+            (node) =>
+                node.nodeType === Node.ELEMENT_NODE ||
+                (node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== ""),
+        );
+
+        if (
+            meaningful.length > 0 &&
+            meaningful.every(
+                (node) =>
+                    node.nodeType === Node.ELEMENT_NODE &&
+                    blockLevelTags.has(node.tagName.toLowerCase()),
+            )
+        ) {
+            unwrapElement(div);
+        }
+    }
 }
 
 /*

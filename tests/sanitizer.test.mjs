@@ -122,4 +122,14 @@ describe("Rich text sanitizer and normalizer", () => {
 
         assert.equal(text, "line 1\nline 2\n\nline 3");
     });
+
+    it("unwraps block-only container divs from OneNote-style clipboard HTML", async () => {
+        const res = await app.evaluate(() =>
+            sanitizeEntryHtml(
+                "<div><div><p>Line 1</p><p>Line 2</p></div><ul><li>Item</li></ul></div>",
+            ),
+        );
+
+        assert.equal(res.html, "<p>Line 1</p><p>Line 2</p><ul><li>Item</li></ul>");
+    });
 });

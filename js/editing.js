@@ -417,6 +417,46 @@ editor.addEventListener("keydown", (event) => {
                  */
                 const quote = element ? element.closest("blockquote") : null;
 
+                /*
+                 * An empty list item exits one level on Enter: nested items
+                 * outdent to the parent list, and top-level items leave the
+                 * list as a plain paragraph. Handling this directly prevents
+                 * Chrome from getting trapped on items holding <br>, <p>,
+                 * empty inline wrappers, or a zero-width caret anchor.
+                 */
+                const item = element ? element.closest("li") : null;
+
+                if (
+                    selection.isCollapsed &&
+                    item &&
+                    editor.contains(item) &&
+                    isListItemOwnContentEmpty(item)
+                ) {
+                    event.preventDefault();
+                    flushSnapshot();
+
+                    const parentItem = item.parentElement?.parentElement;
+
+                    if (parentItem && parentItem.tagName === "LI") {
+                        outdentListItem(item);
+                        if (!item.firstChild) {
+                            item.appendChild(document.createElement("br"));
+                        }
+                        placeCaret(item);
+                    } else {
+                        const paragraph = unwrapListItemToParagraph(item, {
+                            liftNested: false,
+                        });
+
+                        if (paragraph) placeCaret(paragraph);
+                    }
+
+                    queueSnapshot();
+                    render();
+                    updateToolbarState();
+                    return;
+                }
+
                 if (
                     selection.isCollapsed &&
                     quote &&
@@ -430,6 +470,48 @@ editor.addEventListener("keydown", (event) => {
                     updateToolbarState();
                     return;
                 }
+            }
+        }
+    }
+
+    if (
+        event.key === "Backspace" &&
+        !mod &&
+        !event.shiftKey &&
+        !event.altKey
+    ) {
+        const selection = window.getSelection();
+
+        if (selection.rangeCount && selection.isCollapsed) {
+            const range = selection.getRangeAt(0);
+            const element = closestElement(range.startContainer);
+            const item = element ? element.closest("li") : null;
+
+            if (
+                item &&
+                editor.contains(item) &&
+                (isListItemOwnContentEmpty(item) ||
+                    caretAtStartOfListItem(item, range))
+            ) {
+                event.preventDefault();
+                flushSnapshot();
+
+                const parentItem = item.parentElement?.parentElement;
+
+                if (parentItem && parentItem.tagName === "LI") {
+                    outdentListItem(item);
+                } else {
+                    const paragraph = unwrapListItemToParagraph(item, {
+                        liftNested: false,
+                    });
+
+                    if (paragraph) placeCaret(paragraph);
+                }
+
+                queueSnapshot();
+                render();
+                updateToolbarState();
+                return;
             }
         }
     }
@@ -514,7 +596,7 @@ document.addEventListener("keydown", (event) => {
  * A marker at the start of a line: bullets from -, * and +, and numbers from
  * a "1." or "1)" prefix, each followed by the space that was just typed.
  */
-const listMarkerPattern = /^[ \t\u00a0]*(?:[-*+]|\d+[.)]) $/;
+const listMarkerPattern = /^[ \t\u00a0]*(?:[-*+]|\d+[.)])[ \u00a0]$/;
 
 /*
  * The other two markers an editor recognises. They are anchored to the line
@@ -522,17 +604,31 @@ const listMarkerPattern = /^[ \t\u00a0]*(?:[-*+]|\d+[.)]) $/;
  * but a heading or a quote indented by accident stays text. The heading one
  * is built from headingLevels, up with the rest of the levels.
  */
-const quoteMarkerPattern = /^> $/;
+const quoteMarkerPattern = /^>[ \u00a0]$/;
+
+const lineBlockSelector = ["p", "div", "pre", ...headingLevels].join(", ");
 
 /*
- * The block the caret belongs to: the list item holding it, or the element
- * that starts a line in the editor.
+ * The block the caret belongs to: the list item holding it, the nearest line
+ * block (outside a blockquote), or the direct editor child holding bare inline
+ * content.
  */
 function caretBlock(node) {
     const element = closestElement(node);
     const item = element?.closest("li");
 
-    if (item) return item;
+    if (item && editor.contains(item)) return item;
+
+    const lineBlock = element?.closest(lineBlockSelector);
+
+    if (
+        lineBlock &&
+        lineBlock !== editor &&
+        editor.contains(lineBlock) &&
+        !lineBlock.closest("blockquote")
+    ) {
+        return lineBlock;
+    }
 
     let block = element;
 
@@ -672,52 +768,247 @@ function nestListItem(item) {
     });
 }
 
-function outdentListItem(item) {
-    return preservingSelection(item, () => {
-        const sublist = item.parentElement;
+function isListElement(node) {
+    return (
+        Boolean(node) &&
+        node.nodeType === Node.ELEMENT_NODE &&
+        (node.tagName === "UL" || node.tagName === "OL")
+    );
+}
 
-        if (!sublist) return false;
+function isListActive(tag, element) {
+    const item = element ? element.closest("li") : null;
+    const list = item ? item.parentElement : element?.closest("ul, ol");
 
-        const parentItem = sublist.parentElement;
+    return Boolean(
+        list &&
+            editor.contains(list) &&
+            list.tagName.toLowerCase() === tag,
+    );
+}
 
-        if (!parentItem || parentItem.tagName !== "LI") return false;
+function listItemOwnNodes(item) {
+    return [...item.childNodes].filter((node) => !isListElement(node));
+}
 
-        const parentList = parentItem.parentElement;
-
-        if (!parentList) return false;
-
-        /*
-         * The item lands after everything the parent item holds, so the
-         * siblings that came after it would end up reading below it. They
-         * keep their place by becoming its children, which is the level they
-         * already sit at.
-         */
-        const siblings = [...sublist.children];
-        const following = siblings.slice(siblings.indexOf(item) + 1);
-
-        const tag = sublist.tagName.toLowerCase();
-
-        parentList.insertBefore(item, parentItem.nextElementSibling);
-
-        if (following.length > 0) {
-            let itemList = item.lastElementChild;
-
-            if (!itemList || itemList.tagName.toLowerCase() !== tag) {
-                itemList = document.createElement(tag);
-                item.appendChild(itemList);
+function isListItemOwnContentEmpty(item) {
+    for (const node of listItemOwnNodes(item)) {
+        if (node.nodeType === Node.TEXT_NODE) {
+            if (node.data.replaceAll(caretAnchor, "").trim() !== "") {
+                return false;
             }
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+            if (node.tagName === "BR") continue;
+            if (node.textContent.replaceAll(caretAnchor, "").trim() !== "") {
+                return false;
+            }
+        }
+    }
 
-            for (const sibling of following) itemList.appendChild(sibling);
+    return true;
+}
+
+function caretAtStartOfListItem(item, range) {
+    if (!range.collapsed || !item.contains(range.startContainer)) {
+        return false;
+    }
+
+    if (closestElement(range.startContainer)?.closest("li") !== item) {
+        return false;
+    }
+
+    const before = document.createRange();
+
+    before.setStart(item, 0);
+    before.setEnd(range.startContainer, range.startOffset);
+
+    const fragment = before.cloneContents();
+
+    if (fragment.querySelector("ul, ol, br")) return false;
+
+    return fragment.textContent.replaceAll(caretAnchor, "") === "";
+}
+
+function mergeAdjacentLists(list) {
+    if (!list || !list.isConnected || !isListElement(list)) return list;
+
+    const tag = list.tagName;
+    const prev = list.previousElementSibling;
+
+    if (prev && prev.tagName === tag) {
+        while (list.firstChild) prev.appendChild(list.firstChild);
+        list.remove();
+        list = prev;
+    }
+
+    const next = list.nextElementSibling;
+
+    if (next && next.tagName === tag) {
+        while (next.firstChild) list.appendChild(next.firstChild);
+        next.remove();
+    }
+
+    return list;
+}
+
+function outdentNestedListItem(item) {
+    const sublist = item.parentElement;
+
+    if (!isListElement(sublist)) return false;
+
+    const parentItem = sublist.parentElement;
+
+    if (!parentItem || parentItem.tagName !== "LI") return false;
+
+    const parentList = parentItem.parentElement;
+
+    if (!parentList) return false;
+
+    /*
+     * The item lands after everything the parent item holds, so the
+     * siblings that came after it would end up reading below it. They
+     * keep their place by becoming its children, which is the level they
+     * already sit at.
+     */
+    const siblings = [...sublist.children];
+    const following = siblings.slice(siblings.indexOf(item) + 1);
+    const tag = sublist.tagName.toLowerCase();
+
+    parentList.insertBefore(item, parentItem.nextElementSibling);
+
+    if (following.length > 0) {
+        let itemList = item.lastElementChild;
+
+        if (!itemList || itemList.tagName.toLowerCase() !== tag) {
+            itemList = document.createElement(tag);
+            item.appendChild(itemList);
         }
 
-        /*
-         * An empty list left behind renders as a stray bullet once its item
-         * is gone, so it goes with it.
-         */
-        if (!sublist.querySelector("li")) sublist.remove();
+        for (const sibling of following) itemList.appendChild(sibling);
+    }
 
-        return true;
-    });
+    /*
+     * An empty list left behind renders as a stray bullet once its item
+     * is gone, so it goes with it.
+     */
+    if (!sublist.querySelector("li")) sublist.remove();
+
+    return true;
+}
+
+function unwrapListItemToParagraph(item, { liftNested = true } = {}) {
+    if (liftNested) {
+        while (item.parentElement?.parentElement?.tagName === "LI") {
+            if (!outdentNestedListItem(item)) break;
+        }
+    }
+
+    const list = item.parentElement;
+
+    if (!isListElement(list)) return null;
+
+    const siblings = [...list.children];
+    const index = siblings.indexOf(item);
+    const before = siblings.slice(0, index);
+    const after = siblings.slice(index + 1);
+    const nestedLists = [...item.children].filter(isListElement);
+    const paragraph = document.createElement("p");
+
+    for (const node of listItemOwnNodes(item)) {
+        if (
+            node.nodeType === Node.ELEMENT_NODE &&
+            (node.tagName === "P" || node.tagName === "DIV")
+        ) {
+            if (paragraph.childNodes.length > 0) {
+                paragraph.appendChild(document.createElement("br"));
+            }
+            while (node.firstChild) paragraph.appendChild(node.firstChild);
+            node.remove();
+        } else {
+            paragraph.appendChild(node);
+        }
+    }
+
+    if (
+        paragraph.textContent.replaceAll(caretAnchor, "") === "" &&
+        !paragraph.querySelector("*:not(br)")
+    ) {
+        paragraph.replaceChildren(document.createElement("br"));
+    }
+
+    item.remove();
+
+    if (before.length === 0) {
+        list.before(paragraph, ...nestedLists);
+
+        if (after.length === 0) {
+            list.remove();
+        } else if (nestedLists.length > 0) {
+            mergeAdjacentLists(list);
+        }
+    } else {
+        list.after(paragraph, ...nestedLists);
+
+        if (after.length > 0) {
+            const tail = list.cloneNode(false);
+
+            for (const sibling of after) tail.appendChild(sibling);
+
+            const anchor = nestedLists.length
+                ? nestedLists[nestedLists.length - 1]
+                : paragraph;
+
+            anchor.after(tail);
+
+            if (nestedLists.length > 0) mergeAdjacentLists(tail);
+        }
+    }
+
+    return paragraph;
+}
+
+function outdentListItem(item) {
+    const sublist = item.parentElement;
+
+    if (!isListElement(sublist)) return false;
+
+    const parentItem = sublist.parentElement;
+
+    if (parentItem && parentItem.tagName === "LI") {
+        return preservingSelection(item, () =>
+            outdentNestedListItem(item) ? item : false,
+        );
+    }
+
+    /*
+     * Shift+Tab on a top-level list item lifts it out of the list into a
+     * plain paragraph, giving a consistent keyboard escape from any list.
+     */
+    const selection = window.getSelection();
+    const saved =
+        selection.rangeCount > 0
+            ? {
+                  start: selection.getRangeAt(0).startContainer,
+                  startOffset: selection.getRangeAt(0).startOffset,
+                  end: selection.getRangeAt(0).endContainer,
+                  endOffset: selection.getRangeAt(0).endOffset,
+              }
+            : null;
+    const paragraph = unwrapListItemToParagraph(item, { liftNested: false });
+
+    if (!paragraph) return false;
+
+    if (
+        !saved ||
+        !restoreSelection(
+            { node: saved.start, offset: saved.startOffset },
+            { node: saved.end, offset: saved.endOffset },
+        )
+    ) {
+        placeCaretInBlock(paragraph);
+    }
+
+    return paragraph;
 }
 
 function listItemsInSelection() {
@@ -797,11 +1088,7 @@ function listifyLine(line, tag) {
 
     while (line.firstChild) item.appendChild(line.firstChild);
 
-    /*
-     * An empty item leaves the caret nowhere to sit, so it carries an empty
-     * text node to hold it.
-     */
-    if (!item.firstChild) item.appendChild(document.createTextNode(""));
+    if (!item.firstChild) item.appendChild(document.createElement("br"));
 
     list.appendChild(item);
     line.replaceWith(list);
@@ -817,9 +1104,242 @@ function listifyBareLine(boundary, tag) {
     list.appendChild(item);
     insertBareLineContainer(boundary, list, item, nodes);
 
-    if (!item.firstChild) item.appendChild(document.createTextNode(""));
+    if (!item.firstChild) item.appendChild(document.createElement("br"));
 
     return item;
+}
+
+function hasInternalBreak(block) {
+    for (const br of block.querySelectorAll("br")) {
+        if (!isSentinelBr(br)) return true;
+    }
+
+    return false;
+}
+
+function splitBlockOnBreaks(block) {
+    const segments = [[]];
+
+    for (const child of [...block.childNodes]) {
+        if (child.nodeType === Node.ELEMENT_NODE && child.tagName === "BR") {
+            if (!isSentinelBr(child)) {
+                segments.push([]);
+            }
+            child.remove();
+        } else {
+            segments[segments.length - 1].push(child);
+        }
+    }
+
+    const paragraphs = segments.map((nodes) => {
+        const p = document.createElement("p");
+
+        for (const node of nodes) p.appendChild(node);
+        if (!p.firstChild) p.appendChild(document.createElement("br"));
+
+        return p;
+    });
+
+    block.replaceWith(...paragraphs);
+
+    return paragraphs;
+}
+
+function wrapTouchedBareLines(range) {
+    const hasTouchedBareNode = [...editor.childNodes].some((node) => {
+        if (isLineBoundary(node)) return false;
+
+        return (
+            node === range.startContainer ||
+            node === range.endContainer ||
+            node.contains(range.startContainer) ||
+            node.contains(range.endContainer) ||
+            (!range.collapsed && range.intersectsNode(node))
+        );
+    });
+
+    if (!hasTouchedBareNode) return false;
+
+    const children = [...editor.childNodes];
+    let run = [];
+
+    const flushRun = (beforeNode) => {
+        if (run.length === 0) return;
+
+        const p = document.createElement("p");
+
+        if (beforeNode) {
+            beforeNode.before(p);
+        } else {
+            editor.appendChild(p);
+        }
+
+        for (const node of run) p.appendChild(node);
+        run = [];
+    };
+
+    for (let i = 0; i < children.length; i++) {
+        const child = children[i];
+
+        if (child.nodeType === Node.ELEMENT_NODE && child.tagName === "BR") {
+            if (run.length > 0) {
+                flushRun(child);
+                child.remove();
+            } else {
+                const p = document.createElement("p");
+
+                child.replaceWith(p);
+                p.appendChild(child);
+            }
+        } else if (isLineBoundary(child)) {
+            flushRun(child);
+        } else {
+            run.push(child);
+        }
+    }
+
+    flushRun(null);
+
+    return true;
+}
+
+function rangeIntersectsOwnContent(item, range) {
+    const ownNodes = listItemOwnNodes(item);
+
+    if (ownNodes.length === 0) {
+        return (
+            range.startContainer === item ||
+            range.endContainer === item
+        );
+    }
+
+    return ownNodes.some((node) => {
+        try {
+            return range.intersectsNode(node);
+        } catch {
+            return false;
+        }
+    });
+}
+
+function listTargetLines(range) {
+    if (range.collapsed) {
+        const block = caretBlock(range.startContainer);
+
+        if (!block || block === editor || block.closest("pre")) return [];
+
+        return [block];
+    }
+
+    const selector = ["li", "p", "div", ...headingLevels].join(", ");
+    const matched = [...editor.querySelectorAll(selector)].filter(
+        (el) => !el.closest("pre") && range.intersectsNode(el),
+    );
+
+    return matched.filter((el) => {
+        const containsMatched = matched.some(
+            (other) => other !== el && el.contains(other),
+        );
+
+        if (!containsMatched) return true;
+
+        return el.tagName === "LI" && rangeIntersectsOwnContent(el, range);
+    });
+}
+
+/*
+ * Toggles a bulleted or numbered list on the selected lines without relying on
+ * document.execCommand, which breaks on <br>-separated lines, nested items,
+ * and pasted <p>/<div> structures.
+ */
+function toggleList(tag) {
+    const selection = window.getSelection();
+
+    if (!selection.rangeCount) return false;
+
+    const range = selection.getRangeAt(0);
+
+    if (!editor.contains(range.commonAncestorContainer)) return false;
+
+    if (
+        closestElement(range.startContainer)?.closest("pre") ||
+        closestElement(range.endContainer)?.closest("pre")
+    ) {
+        return false;
+    }
+
+    if (editorIsEmpty()) {
+        const list = document.createElement(tag);
+        const item = document.createElement("li");
+
+        item.appendChild(document.createElement("br"));
+        list.appendChild(item);
+        editor.replaceChildren(list);
+        placeCaret(item);
+
+        return false;
+    }
+
+    const start = { node: range.startContainer, offset: range.startOffset };
+    const end = { node: range.endContainer, offset: range.endOffset };
+
+    wrapTouchedBareLines(range);
+
+    for (const block of [...editor.querySelectorAll("p, div")]) {
+        if (block.closest("pre") || block.closest("li")) continue;
+        if (!hasInternalBreak(block)) continue;
+
+        const touched =
+            block.contains(start.node) ||
+            block.contains(end.node) ||
+            (!range.collapsed && range.intersectsNode(block));
+
+        if (touched) splitBlockOnBreaks(block);
+    }
+
+    restoreSelection(start, end);
+
+    const updatedRange = selection.rangeCount ? selection.getRangeAt(0) : range;
+    const lines = listTargetLines(updatedRange);
+
+    if (lines.length === 0) return false;
+
+    const allInTargetList = lines.every(
+        (line) =>
+            line.tagName === "LI" &&
+            line.parentElement?.tagName.toLowerCase() === tag,
+    );
+
+    let fallback = null;
+
+    if (allInTargetList) {
+        for (const item of [...lines].reverse()) {
+            fallback = unwrapListItemToParagraph(item, { liftNested: true }) ?? fallback;
+        }
+    } else {
+        for (const line of lines) {
+            if (!line.isConnected) continue;
+
+            if (line.tagName === "LI") {
+                if (line.parentElement?.tagName.toLowerCase() !== tag) {
+                    switchListItemType(line, tag);
+                    mergeAdjacentLists(line.parentElement);
+                }
+                fallback = line;
+            } else {
+                const item = listifyLine(line, tag);
+
+                mergeAdjacentLists(item.parentElement);
+                fallback = item;
+            }
+        }
+    }
+
+    if (!restoreSelection(start, end)) {
+        placeCaretInBlock(fallback ?? editor);
+    }
+
+    return false;
 }
 
 function formatBareLine(boundary, tag) {
@@ -884,7 +1404,7 @@ function textBeforeOnLine(block, range, br) {
 
     prefix.setEnd(range.startContainer, range.startOffset);
 
-    return prefix.toString();
+    return prefix.toString().replaceAll(caretAnchor, "");
 }
 
 function splitBlockAtBreak(block, br) {
@@ -1003,11 +1523,23 @@ function applyTypedMarker() {
         if (br && br.tagName === "BR" && br.parentNode === editor) {
             br.remove();
         }
+
+        const list = item.parentElement;
+
+        if (
+            list?.nextSibling &&
+            list.nextSibling.nodeType === Node.ELEMENT_NODE &&
+            list.nextSibling.tagName === "BR"
+        ) {
+            list.nextSibling.remove();
+        }
     } else {
         const line = br ? splitBlockAtBreak(block, br) : block;
 
         item = listifyLine(line, tag);
     }
+
+    mergeAdjacentLists(item.parentElement);
 
     placeCaret(item);
 

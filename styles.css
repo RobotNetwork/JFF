@@ -528,12 +528,13 @@ body.split-preview-open .resize-handle {
     margin-top: 0;
 }
 
+/*
+ * The editor's own lines are divs, which carry no margin. Paste from OneNote
+ * and other rich text sources arrives as paragraphs, so zeroing p margins
+ * keeps pasted lines at the same spacing as typed lines.
+ */
 #editor p {
-    margin: 0 0 8px;
-}
-
-#editor p:last-child {
-    margin-bottom: 0;
+    margin: 0;
 }
 
 #editor h1,

@@ -663,4 +663,240 @@ describe("Keyboard shortcuts, toolbar commands, and editing", () => {
             closedClass: true,
         });
     });
+
+    it("exits bulleted lists on Enter for empty, nested, and pasted-paragraph items", async () => {
+        await app.resetEditor("<ul><li>One</li><li><p><br></p></li></ul>");
+
+        const topExit = await app.evaluate(() => {
+            const emptyP = editor.querySelector("li p");
+            placeCaret(emptyP);
+
+            editor.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    bubbles: true,
+                    cancelable: true,
+                    key: "Enter",
+                }),
+            );
+
+            return {
+                html: editor.innerHTML,
+                inList: Boolean(getSelectedElement()?.closest("li")),
+                inP: Boolean(getSelectedElement()?.closest("p")),
+            };
+        });
+
+        assert.equal(topExit.html, "<ul><li>One</li></ul><p><br></p>");
+        assert.equal(topExit.inList, false);
+        assert.equal(topExit.inP, true);
+
+        await app.resetEditor("<ul><li>Parent<ul><li>\u200b</li></ul></li></ul>");
+
+        const nestedExit = await app.evaluate(() => {
+            const nestedLi = editor.querySelector("ul ul li");
+            placeCaretAtEnd(nestedLi);
+
+            const pressEnter = () =>
+                editor.dispatchEvent(
+                    new KeyboardEvent("keydown", {
+                        bubbles: true,
+                        cancelable: true,
+                        key: "Enter",
+                    }),
+                );
+
+            pressEnter();
+            const afterFirst = editor.querySelectorAll("ul").length;
+            const stillInLi = Boolean(getSelectedElement()?.closest("li"));
+
+            pressEnter();
+            const afterSecondInLi = Boolean(getSelectedElement()?.closest("li"));
+            const body = serializedBody();
+
+            return { afterFirst, stillInLi, afterSecondInLi, body };
+        });
+
+        assert.deepEqual(nestedExit, {
+            afterFirst: 1,
+            stillInLi: true,
+            afterSecondInLi: false,
+            body: "[code]<ul><li>Parent</li></ul>[/code]",
+        });
+    });
+
+    it("removes bullets via Backspace at start of item and Shift+Tab on top-level item", async () => {
+        await app.resetEditor("<ul><li>First</li><li>Middle</li><li>Last</li></ul>");
+
+        const afterBackspace = await app.evaluate(() => {
+            const middle = editor.querySelectorAll("li")[1];
+            placeCaret(middle);
+
+            editor.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    bubbles: true,
+                    cancelable: true,
+                    key: "Backspace",
+                }),
+            );
+
+            return {
+                html: editor.innerHTML,
+                inList: Boolean(getSelectedElement()?.closest("li")),
+            };
+        });
+
+        assert.equal(
+            afterBackspace.html,
+            "<ul><li>First</li></ul><p>Middle</p><ul><li>Last</li></ul>",
+        );
+        assert.equal(afterBackspace.inList, false);
+
+        await app.resetEditor("<ul><li>Solo</li></ul>");
+
+        const afterShiftTab = await app.evaluate(() => {
+            placeCaretAtEnd(editor.querySelector("li"));
+
+            editor.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    bubbles: true,
+                    cancelable: true,
+                    key: "Tab",
+                    shiftKey: true,
+                }),
+            );
+
+            return {
+                html: editor.innerHTML,
+                inList: Boolean(getSelectedElement()?.closest("li")),
+            };
+        });
+
+        assert.equal(afterShiftTab.html, "<p>Solo</p>");
+        assert.equal(afterShiftTab.inList, false);
+    });
+
+    it("toggles bullets cleanly on br-separated lines, nested items, and mixed selections", async () => {
+        await app.resetEditor("one<br>two<br>three");
+
+        const brToggle = await app.evaluate(() => {
+            const twoNode = [...editor.childNodes].find(
+                (n) => n.nodeType === Node.TEXT_NODE && n.data === "two",
+            );
+            const range = document.createRange();
+            range.setStart(twoNode, 1);
+            range.collapse(true);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+
+            applyCommand("insertUnorderedList");
+            const added = serializedBody();
+            const activeAfterAdd = commands.insertUnorderedList.isActive(
+                null,
+                getSelectedElement(),
+            );
+
+            applyCommand("insertUnorderedList");
+            const removed = serializedBody();
+            const activeAfterRemove = commands.insertUnorderedList.isActive(
+                null,
+                getSelectedElement(),
+            );
+
+            return { added, activeAfterAdd, removed, activeAfterRemove };
+        });
+
+        assert.deepEqual(brToggle, {
+            added: "one\n[code]<ul><li>two</li></ul>[/code]\nthree",
+            activeAfterAdd: true,
+            removed: "one\ntwo\nthree",
+            activeAfterRemove: false,
+        });
+
+        await app.resetEditor("<ul><li>Parent<ul><li>Child</li></ul></li></ul>");
+
+        const nestedToggle = await app.evaluate(() => {
+            const child = editor.querySelector("ul ul li");
+            placeCaretAtEnd(child);
+
+            applyCommand("insertUnorderedList");
+
+            return {
+                html: editor.innerHTML,
+                active: commands.insertUnorderedList.isActive(
+                    null,
+                    getSelectedElement(),
+                ),
+            };
+        });
+
+        assert.equal(nestedToggle.html, "<ul><li>Parent</li></ul><p>Child</p>");
+        assert.equal(nestedToggle.active, false);
+
+        await app.resetEditor("<p>Intro</p><ul><li>One</li></ul>");
+
+        const mixedToggle = await app.evaluate(() => {
+            const range = document.createRange();
+            range.setStart(editor.querySelector("p").firstChild, 0);
+            range.setEnd(editor.querySelector("li").firstChild, 3);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+
+            applyCommand("insertUnorderedList");
+
+            return serializedBody();
+        });
+
+        assert.equal(mixedToggle, "[code]<ul><li>Intro</li><li>One</li></ul>[/code]");
+    });
+
+    it("converts typed list markers with nbsp before existing text and merges with adjacent lists", async () => {
+        await app.resetEditor("<ul><li>First</li></ul><p>-\u00a0Second</p>");
+
+        const body = await app.evaluate(() => {
+            const text = editor.querySelector("p").firstChild;
+            const range = document.createRange();
+            range.setStart(text, 2);
+            range.collapse(true);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+
+            editor.dispatchEvent(
+                new InputEvent("input", {
+                    bubbles: true,
+                    inputType: "insertText",
+                    data: "\u00a0",
+                }),
+            );
+
+            return serializedBody();
+        });
+
+        assert.equal(body, "[code]<ul><li>First</li><li>Second</li></ul>[/code]");
+    });
+
+    it("keeps pasted paragraphs at zero vertical margin matching editor divs", async () => {
+        await app.resetEditor("<p>OneNote line 1</p><p>OneNote line 2</p><div>Typed line</div>");
+
+        const margins = await app.evaluate(() => {
+            const pStyle = getComputedStyle(editor.querySelector("p"));
+            const divStyle = getComputedStyle(editor.querySelector("div"));
+
+            return {
+                pTop: pStyle.marginTop,
+                pBottom: pStyle.marginBottom,
+                divTop: divStyle.marginTop,
+                divBottom: divStyle.marginBottom,
+            };
+        });
+
+        assert.deepEqual(margins, {
+            pTop: "0px",
+            pBottom: "0px",
+            divTop: "0px",
+            divBottom: "0px",
+        });
+    });
 });

@@ -195,12 +195,12 @@ const commands = {
         isActive: () => queryCommandState("strikeThrough"),
     },
     insertUnorderedList: {
-        run: () => execCommand("insertUnorderedList"),
-        isActive: () => queryCommandState("insertUnorderedList"),
+        run: () => toggleList("ul"),
+        isActive: (value, element) => isListActive("ul", element),
     },
     insertOrderedList: {
-        run: () => execCommand("insertOrderedList"),
-        isActive: () => queryCommandState("insertOrderedList"),
+        run: () => toggleList("ol"),
+        isActive: (value, element) => isListActive("ol", element),
     },
     formatBlock: {
         run: (value) => {
@@ -452,7 +452,7 @@ const headingHashPattern = new RegExp(
     `^(#{1,${headingLevels.length}})\\s+(.*)$`,
 );
 const headingMarkerPattern = new RegExp(
-    `^(#{1,${headingLevels.length}}) $`,
+    `^(#{1,${headingLevels.length}})[ \\u00a0]$`,
 );
 
 /*
