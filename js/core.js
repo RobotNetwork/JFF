@@ -10,7 +10,7 @@ const journalField = document.getElementById("journalField");
 const journalTime = document.getElementById("journalTime");
 const journalAccent = document.getElementById("journalAccent");
 const previewDialog = document.getElementById("previewDialog");
-const previewBox = previewDialog.querySelector(".preview-box");
+const previewBox = document.getElementById("previewBox");
 const previewTabs = document.getElementById("previewTabs");
 const previewRaw = document.getElementById("previewRaw");
 const previewCopy = document.getElementById("previewCopy");
@@ -18,6 +18,9 @@ const previewClose = document.getElementById("previewClose");
 const previewBtn = document.getElementById("previewBtn");
 const copyBtn = document.getElementById("copyBtn");
 const clearBtn = document.getElementById("clearBtn");
+const undoBtn = document.getElementById("undoBtn");
+const redoBtn = document.getElementById("redoBtn");
+const editorMeta = document.getElementById("editorMeta");
 const toolbar = document.getElementById("toolbar");
 const editorActions = document.getElementById("editorActions");
 const notice = document.getElementById("notice");
@@ -38,7 +41,10 @@ const shortcutList = document.getElementById("shortcutList");
 const gestureList = document.getElementById("gestureList");
 const savedDropdown = document.getElementById("savedDropdown");
 const savedToggle = document.getElementById("savedToggle");
+const savedToggleCount = document.getElementById("savedToggleCount");
 const savedMenu = document.getElementById("savedMenu");
+const savedCloseBtn = document.getElementById("savedCloseBtn");
+const savedCount = document.getElementById("savedCount");
 const savedSearchRow = document.getElementById("savedSearchRow");
 const savedSearch = document.getElementById("savedSearch");
 const savedEmpty = document.getElementById("savedEmpty");
@@ -60,8 +66,11 @@ const settingsDialog = document.getElementById("settingsDialog");
 const settingsNav = document.getElementById("settingsNav");
 const settingsPanels = settingsDialog.querySelector(".settings-panels");
 const settingsClose = document.getElementById("settingsClose");
+const accentSwatches = document.getElementById("accentSwatches");
 const accentInput = document.getElementById("accentInput");
+const accentHex = document.getElementById("accentHex");
 const accentResetBtn = document.getElementById("accentResetBtn");
+const showWordCountInput = document.getElementById("showWordCountInput");
 const clearAfterCopyInput = document.getElementById("clearAfterCopyInput");
 const tutorialDialog = document.getElementById("tutorialDialog");
 const tutorialBody = document.getElementById("tutorialBody");
@@ -111,10 +120,16 @@ function flushSnapshot() {
     commitSnapshot();
 }
 
+function updateHistoryButtons() {
+    if (undoBtn) undoBtn.disabled = undoIndex <= 0;
+    if (redoBtn) redoBtn.disabled = undoIndex >= undoStack.length - 1;
+}
+
 function commitSnapshot() {
     const html = editor.innerHTML;
 
     if (undoStack[undoIndex] && undoStack[undoIndex].html === html) {
+        updateHistoryButtons();
         return;
     }
 
@@ -126,6 +141,7 @@ function commitSnapshot() {
     }
 
     undoIndex = undoStack.length - 1;
+    updateHistoryButtons();
 }
 
 function queueSnapshot() {
@@ -151,6 +167,7 @@ function restore(step) {
     undoIndex = index;
     editor.innerHTML = undoStack[index].html;
     lastEditorCaret = null;
+    updateHistoryButtons();
 
     if (!applyCaret(undoStack[index].caret)) {
         placeCaretAtEnd(editor);

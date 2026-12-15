@@ -5,11 +5,13 @@
    dark rather than following the system preference. */
 
 const themeRoot = document.documentElement;
+const systemLightQuery =
+    typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-color-scheme: light)")
+        : null;
 
-/*
- * Storage can throw on access as well as on write, so the read is guarded and
- * a refusal is simply no saved theme.
- */
+let currentThemeMode = "dark";
+
 function readStoredTheme() {
     try {
         return window.localStorage.getItem(storageKeys.theme);
@@ -18,16 +20,28 @@ function readStoredTheme() {
     }
 }
 
-function persistTheme(theme) {
+function persistTheme(mode) {
     try {
-        window.localStorage.setItem(storageKeys.theme, theme);
+        window.localStorage.setItem(storageKeys.theme, mode);
     } catch {
         /* The theme still applies; only the choice is lost at the reload. */
     }
 }
 
-function applyTheme(theme) {
-    themeRoot.dataset.theme = theme;
+function resolveTheme(mode) {
+    if (mode === "light") return "light";
+    if (mode === "system") {
+        return systemLightQuery && systemLightQuery.matches ? "light" : "dark";
+    }
+    return "dark";
+}
+
+function applyTheme(mode) {
+    currentThemeMode =
+        mode === "light" || mode === "system" || mode === "dark"
+            ? mode
+            : "dark";
+    themeRoot.dataset.theme = resolveTheme(currentThemeMode);
     if (typeof currentAccentHex === "string") {
         applyAccentRoot(currentAccentHex);
     }
@@ -164,34 +178,48 @@ function applyAccentRoot(hex) {
     );
 }
 
-applyTheme(readStoredTheme() === "light" ? "light" : "dark");
+const storedTheme = readStoredTheme();
+applyTheme(
+    storedTheme === "light" || storedTheme === "system" ? storedTheme : "dark",
+);
 const initialAccent = readStoredAccent();
 applyAccentRoot(validAccent(initialAccent) ? initialAccent : defaultAccent);
 
-/*
- * The toggle is in the Settings dialog, which does not exist yet in the head.
- * Its state is the theme itself rather than a separate flag, so a restored
- * light theme opens with the switch already on.
- */
+if (systemLightQuery && typeof systemLightQuery.addEventListener === "function") {
+    systemLightQuery.addEventListener("change", () => {
+        if (currentThemeMode === "system") {
+            applyTheme("system");
+        }
+    });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
-    const themeToggle = document.getElementById("themeToggle");
+    const themeControl = document.getElementById("themeControl");
 
-    function syncThemeToggle() {
-        const isLight = themeRoot.dataset.theme === "light";
+    if (!themeControl) return;
 
-        themeToggle.setAttribute("aria-checked", String(isLight));
-        themeToggle.title = isLight
-            ? "Switch to dark mode"
-            : "Switch to light mode";
+    const buttons = [...themeControl.querySelectorAll("[data-theme-mode]")];
+
+    function syncThemeControl() {
+        for (const button of buttons) {
+            button.setAttribute(
+                "aria-pressed",
+                String(button.dataset.themeMode === currentThemeMode),
+            );
+        }
     }
 
-    themeToggle.addEventListener("click", () => {
-        const next = themeRoot.dataset.theme === "light" ? "dark" : "light";
+    themeControl.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-theme-mode]");
+
+        if (!button) return;
+
+        const next = button.dataset.themeMode;
 
         applyTheme(next);
-        syncThemeToggle();
+        syncThemeControl();
         persistTheme(next);
     });
 
-    syncThemeToggle();
+    syncThemeControl();
 });

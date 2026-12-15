@@ -478,6 +478,24 @@ function render() {
 
     if (clearBtn) clearBtn.disabled = empty;
 
+    if (editorMeta) {
+        const showMeta =
+            typeof showWordCountEnabled === "undefined"
+                ? true
+                : showWordCountEnabled;
+
+        editorMeta.hidden = !showMeta;
+
+        if (!showMeta || empty) {
+            editorMeta.textContent = "";
+        } else {
+            const plain = (editor.innerText || editor.textContent || "").trim();
+            const words = plain ? plain.split(/\s+/).length : 0;
+
+            editorMeta.textContent = `${words} ${words === 1 ? "word" : "words"} · ${body.length} chars [code]`;
+        }
+    }
+
     /*
      * render() is the one hook every content change already runs, so the
      * placeholder and the saved entry are refreshed here rather than at each

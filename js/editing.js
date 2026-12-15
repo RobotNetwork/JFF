@@ -454,32 +454,57 @@ editor.addEventListener("keydown", (event) => {
     updateToolbarState();
 });
 
-const globalShortcutCommands = new Set(["copyOutput", "preview", "help"]);
+const globalShortcutCommands = new Set([
+    "copyOutput",
+    "preview",
+    "help",
+    "undo",
+    "redo",
+]);
 
 document.addEventListener("keydown", (event) => {
     if (editor.contains(event.target)) return;
 
     const openDialog = document.querySelector("dialog[open]");
     const inPreview = openDialog === previewDialog;
+    const inSettings = openDialog === settingsDialog;
 
-    if (openDialog && !inPreview) return;
+    if (openDialog && !inPreview && !inSettings) return;
 
     const mod = event.ctrlKey || event.metaKey;
 
     if (!mod) return;
 
-    const shortcut = editingShortcuts.find(
-        (entry) =>
-            globalShortcutCommands.has(entry.cmd) &&
-            (!inPreview ||
-                entry.cmd === "preview" ||
-                entry.cmd === "copyOutput") &&
-            matchesShortcut(entry, event),
+    const inTextField = Boolean(
+        event.target &&
+            typeof event.target.closest === "function" &&
+            event.target.closest("input, textarea, select"),
     );
+
+    const shortcut = editingShortcuts.find((entry) => {
+        if (!globalShortcutCommands.has(entry.cmd)) return false;
+        if (inPreview && entry.cmd !== "preview" && entry.cmd !== "copyOutput") {
+            return false;
+        }
+        if (inSettings && entry.cmd !== "help") return false;
+        if (
+            inTextField &&
+            (entry.cmd === "undo" || entry.cmd === "redo")
+        ) {
+            return false;
+        }
+        return matchesShortcut(entry, event);
+    });
 
     if (!shortcut) return;
 
     event.preventDefault();
+
+    if (inSettings && shortcut.cmd === "help") {
+        settingsDialog.close();
+        return;
+    }
+
     applyCommand(shortcut.cmd, shortcut.val);
 });
 

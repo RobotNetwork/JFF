@@ -335,17 +335,38 @@ function shortcutRange(shortcut, count, mac = isMacPlatform()) {
     ];
 }
 
+function buildKeycaps(keys) {
+    const fragment = document.createDocumentFragment();
+    const parts = keys.includes("+")
+        ? keys.split("+")
+        : /^[⌥⇧⌘]+/.test(keys)
+          ? [...keys.match(/^([⌥⇧⌘]+)(.*)$/).slice(1)].flatMap((part, i) =>
+                i === 0 ? [...part] : [part],
+            )
+          : [keys];
+
+    for (const part of parts) {
+        const kbd = document.createElement("kbd");
+
+        kbd.textContent = part;
+        fragment.append(kbd);
+    }
+
+    return fragment;
+}
+
 function appendShortcutRows(list, rows) {
     for (const [keys, label] of rows) {
         const item = document.createElement("li");
-        const chord = document.createElement("span");
         const name = document.createElement("span");
+        const chord = document.createElement("span");
 
-        chord.className = "shortcut-keys";
-        chord.textContent = keys;
+        name.className = "shortcut-label";
         name.textContent = label;
+        chord.className = "shortcut-keys";
+        chord.append(buildKeycaps(keys));
 
-        item.append(chord, name);
+        item.append(name, chord);
         list.append(item);
     }
 }
@@ -420,7 +441,13 @@ function buildTooltips() {
         const { cmd, val } = button.dataset;
         const shortcut = cmd ? shortcutFor(cmd, val) : null;
         const name = button.getAttribute("aria-label");
+        const label = shortcut ? `${name} (${chordLabel(shortcut)})` : name;
 
-        button.title = shortcut ? `${name} (${chordLabel(shortcut)})` : name;
+        if (button.closest(".toolbar") && !button.closest(".dropdown-menu")) {
+            button.dataset.tip = label;
+            button.removeAttribute("title");
+        } else {
+            button.title = label;
+        }
     }
 }

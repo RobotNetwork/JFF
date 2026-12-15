@@ -1,60 +1,55 @@
 :root {
     color-scheme: dark;
-    --bg: #1e2126;
-    --panel: #262a31;
-    --border: #3a3f47;
-    --border-strong: #7a818c;
-    --text: #e4e7eb;
+    --bg: #16181d;
+    --panel: #1e2128;
+    --surface-elevated: #252932;
+    --surface-hover: rgba(255, 255, 255, 0.06);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text: #e6e8ec;
+    --muted: #8b929e;
     --accent: #1a7f37;
     --accent-rgb: 26, 127, 55;
-    /* Text and glyphs on an accent fill. */
-    --accent-ink: #fff;
-    /*
-     * Accent-coloured text (hover, pressed and current states, links). The
-     * accent itself is tuned to be a fill, and a fill that clears its ink can
-     * still be too dark to read as text on the page. Mixing it toward the
-     * theme's text keeps the hue and makes the result readable in both
-     * palettes, including for an accent chosen in Settings.
-     */
+    --accent-ink: #ffffff;
     --accent-text: color-mix(in srgb, var(--accent) 55%, var(--text));
     --accent-focus: var(--accent);
-    /* The code wells: the editor's pre and code, and a dialog input. */
-    --code-bg: #14161a;
-    /* A copy failure and a rejected link URL. */
-    --danger: #ff7b72;
-    --danger-rgb: 255, 123, 114;
-    --muted: #9aa1ab;
+    --code-bg: #13151a;
+    --tooltip-bg: #0f1115;
+    --danger: #f87171;
+    --danger-rgb: 248, 113, 113;
+    --shadow-card:
+        0 1px 2px rgba(0, 0, 0, 0.3),
+        0 12px 32px rgba(0, 0, 0, 0.28);
+    --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.5);
+    --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.42);
+    --radius-card: 12px;
+    --radius-dialog: 14px;
+    --radius-ctl: 6px;
+    --layout-max-width: 840px;
+    --saved-drawer-width: 380px;
     --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
 }
 
-/*
- * Dark is the default whatever the system asks for; the toggle in the header
- * reads the saved choice and writes data-theme on the root, switching the
- * entire page to the light palette.
- *
- * The light palette is the same set of roles as the dark one, so nothing
- * below this block names a colour that has to change with the theme. The
- * accent roles are not repeated here: they live on :root (where Settings
- * writes a custom accent inline), except --accent-text, which is re-evaluated
- * here against the light --text.
- */
 :root[data-theme="light"] {
     color-scheme: light;
-    --bg: #f6f7f9;
+    --bg: #f3f5f8;
     --panel: #ffffff;
-    --border: #dcdfe4;
-    --border-strong: #858d97;
-    --text: #1c1f24;
-    /* Resolved here so the mix uses this palette's text, not the root's. */
+    --surface-elevated: #f8f9fb;
+    --surface-hover: rgba(15, 23, 42, 0.055);
+    --border: rgba(15, 23, 42, 0.09);
+    --border-strong: rgba(15, 23, 42, 0.16);
+    --text: #14171c;
+    --muted: #5c6573;
     --accent-text: color-mix(in srgb, var(--accent) 55%, var(--text));
-    --code-bg: #f0f2f5;
-    --danger: #b3261e;
-    --danger-rgb: 179, 38, 30;
-    --muted: #5b636d;
-}
-
-:root[data-theme="light"] .dropdown-menu {
-    box-shadow: 0 6px 16px rgb(0 0 0 / 18%);
+    --code-bg: #f1f3f6;
+    --tooltip-bg: #1c1f26;
+    --danger: #c62828;
+    --danger-rgb: 198, 40, 40;
+    --shadow-card:
+        0 1px 2px rgba(15, 23, 42, 0.06),
+        0 10px 28px rgba(15, 23, 42, 0.07);
+    --shadow-dialog: 0 20px 56px rgba(15, 23, 42, 0.18);
+    --shadow-menu: 0 8px 24px rgba(15, 23, 42, 0.14);
 }
 
 * {
@@ -66,26 +61,18 @@ summary:focus-visible,
 a:focus-visible,
 input:focus-visible,
 [tabindex]:focus-visible {
-    outline: 2px solid var(--accent-text);
+    outline: 2px solid var(--accent-focus);
     outline-offset: 2px;
 }
 
-/*
- * The chrome is not text to read or copy: the page header and its subtext,
- * the formatting toolbar, the action row under the field and the menus they
- * open, and the dialog headings and buttons. Without this, a drag that starts on a label
- * paints a selection highlight over the control being pressed, which reads as
- * a stuck state. The editor keeps the default, since selecting it is how the
- * entry leaves the app.
- *
- * -webkit- is for Safari before 16.4, which only knows the prefixed form.
- */
 header,
 .toolbar,
 .editor-actions,
 .dropdown-menu,
 .dialog-actions,
 .tutorial-head,
+.settings-head,
+.saved-drawer-head,
 .link-form h2,
 .name-form h2 {
     -webkit-user-select: none;
@@ -105,105 +92,154 @@ body {
     height: 100dvh;
     display: flex;
     flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+    transition: padding-right 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@media (min-width: 900px) {
+    body.saved-drawer-open {
+        padding-right: var(--saved-drawer-width);
+    }
+
+    body.saved-drawer-open .notice {
+        left: calc((100vw - var(--saved-drawer-width)) / 2);
+    }
+}
+
+button svg {
+    pointer-events: none;
+}
+
+/* ---------- Shared icon button ---------- */
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-ctl);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease;
+}
+
+.icon-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+}
+
+.icon-btn.danger:hover {
+    background: rgba(var(--danger-rgb), 0.14);
+    color: var(--danger);
+}
+
+.icon-btn:disabled,
+.icon-btn:disabled:hover {
+    opacity: 0.35;
+    background: transparent;
+    color: var(--muted);
+    cursor: default;
+}
+
+/* ---------- Header (aligned with editor column) ---------- */
+
 header {
-    padding: 12px 20px;
-    border-bottom: 1px solid var(--border);
+    width: 100%;
+    padding: 16px 20px 0;
+}
+
+.header-inner {
+    width: 100%;
+    max-width: calc(var(--layout-max-width) - 40px);
+    margin: 0 auto;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
     gap: 12px;
     row-gap: 8px;
 }
 
-header h1 {
-    margin: 0;
-    font-size: 17px;
-    font-weight: 600;
+.header-brand {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
 }
 
-header span {
+.brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--accent-text);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.header-subtitle {
     color: var(--muted);
     font-size: 13px;
 }
 
-/*
- * The actions keep to the right edge and drop to their own line once the
- * title and subtitle have taken the width, rather than squeezing them.
- */
 .header-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     margin-left: auto;
 }
 
-/*
- * A refusal to store the entry is the one thing in the header the user has
- * to act on, so it carries the danger colour rather than the muted grey.
- */
 .save-state {
     color: var(--danger);
-    font-size: 13px;
+    font-size: 12.5px;
+    margin-right: 6px;
 }
 
-/* The header actions share one minimum height so the icon-only Settings
-   button matches the text Saved button beside it. A minimum rather than a
-   fixed height keeps a button whose content outgrows 28px unclipped. */
-.header-actions button {
-    min-height: 28px;
-    padding: 4px 10px;
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    background: transparent;
-    color: var(--text);
-    font-family: inherit;
-    font-size: 13px;
-    cursor: pointer;
-    transition:
-        border-color 120ms ease,
-        color 120ms ease;
-}
+/* ---------- Main workspace ---------- */
 
-.header-actions button:hover {
-    border-color: var(--accent);
-    color: var(--accent-text);
-}
-
-.header-actions button:disabled,
-.header-actions button:disabled:hover {
-    border-color: var(--border);
-    color: var(--muted);
-    cursor: default;
-}
-
-/*
- * One column, centered, at every width. The editor card is the whole of it:
- * the field is opened as a dialog, so it takes no height from the surface the
- * entry is actually written on.
- *
- * The stray-space check is arithmetic, not a design number: an 800px card
- * with a 20px gutter on each side needs 840px, and narrower than that the
- * gutter would be the smaller loss if it went, so the column takes the width
- * and keeps its gutters.
- */
 main {
     flex: 1;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
     align-self: center;
     width: 100%;
-    /* 840px minus the 20px side gutters leaves an 800px card. That width fits
-       the formatting toolbar on one row, and is the width the preview dialog
-       opens at. */
-    max-width: 840px;
+    max-width: var(--layout-max-width);
     min-height: 0;
-    padding: 20px;
+    padding: 14px 20px 24px;
 }
 
 @media (max-width: 863px) {
     main {
+        max-width: none;
+        padding: 12px 14px 18px;
+    }
+
+    header {
+        padding: 12px 14px 0;
+    }
+
+    .header-inner {
         max-width: none;
     }
 }
@@ -212,158 +248,506 @@ main {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    /*
-     * A flex child's automatic minimum is its min-content width: one
-     * unbreakable line in the editor would otherwise widen the card and push
-     * the column off screen. Zeroed, the card keeps its width and the long
-     * line scrolls inside its own well instead.
-     */
     min-width: 0;
 }
 
-/*
- * The editor is the column's one growing card: it takes the column's height,
- * and a long entry scrolls inside it rather than growing the page. The border
- * is what makes it read as a card now that a divider no longer separates it
- * from anything.
- *
- * Nothing here clips. The toolbar's menus open over the editor, and the saved
- * menu opens upward from the row beneath the card; clipping the card to round
- * its corners would cut either one off. The toolbar rounds its top corners to
- * sit inside the border.
- */
 #editorPane {
     position: relative;
-    flex: 1 1 auto;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--bg);
+    border-radius: var(--radius-card);
+    background: var(--panel);
     color: var(--text);
+    box-shadow: var(--shadow-card);
+    transition:
+        border-color 140ms ease,
+        box-shadow 140ms ease;
 }
 
-/*
- * The toolbar is the card's first child, so its panel fill would otherwise
- * square off the curve it sits inside. Inheriting the card's radius keeps the
- * two corners in step without a number that has to be kept in step by hand.
- */
+#editorPane:focus-within {
+    border-color: var(--accent-focus);
+    box-shadow:
+        0 0 0 3px rgba(var(--accent-rgb), 0.16),
+        var(--shadow-card);
+}
+
+/* ---------- Resize handles with visible grips ---------- */
+
+.resize-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+.resize-handle-left {
+    left: -16px;
+}
+
+.resize-handle-right {
+    right: -16px;
+}
+
+.resize-grip {
+    width: 4px;
+    height: 44px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    opacity: 0.45;
+    transition:
+        opacity 140ms ease,
+        background-color 140ms ease,
+        height 140ms ease;
+}
+
+.resize-handle:hover .resize-grip,
+.resize-handle.is-resizing .resize-grip {
+    opacity: 1;
+    height: 64px;
+    background: var(--accent);
+}
+
+body.is-resizing,
+body.is-resizing * {
+    cursor: ew-resize !important;
+    user-select: none;
+}
+
+body.split-preview-open .resize-handle {
+    display: none;
+}
+
+@media (max-width: 863px) {
+    .resize-handle {
+        display: none;
+    }
+}
+
+/* ---------- Formatting toolbar ---------- */
+
 .toolbar {
     display: flex;
     flex-wrap: wrap;
-    /*
-     * The controls are one centered group, so the free space on either side is
-     * the same and a new button only widens the group rather than pushing it
-     * off to one edge. Wrapped lines centre too.
-     */
-    justify-content: center;
-    gap: 4px;
+    align-items: center;
+    gap: 2px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--border);
-    border-radius: 7px 7px 0 0;
-    background: var(--panel);
+    border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+    background: var(--surface-elevated);
 }
 
 .toolbar button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
     min-width: 30px;
-    padding: 4px 9px;
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
+    padding: 0 7px;
+    border: none;
+    border-radius: var(--radius-ctl);
     background: transparent;
-    color: var(--text);
+    color: var(--muted);
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
+    font-weight: 500;
     cursor: pointer;
     transition:
         background-color 120ms ease,
-        border-color 120ms ease,
-        color 120ms ease,
-        box-shadow 120ms ease;
+        color 120ms ease;
 }
 
 .toolbar button:hover {
-    border-color: var(--accent);
-    color: var(--accent-text);
+    background: var(--surface-hover);
+    color: var(--text);
 }
 
-/*
- * Clear, Restore, Undo and Redo are the controls whose state the user cannot
- * infer from the caret: nothing to clear, nothing to restore, nothing to undo.
- * They stay muted rather than hoverable.
- */
-.toolbar button:disabled {
-    border-color: var(--border);
+.toolbar button:disabled,
+.toolbar button:disabled:hover {
+    opacity: 0.35;
+    background: transparent;
     color: var(--muted);
     cursor: default;
 }
 
-.toolbar button:disabled:hover {
-    border-color: var(--border);
-    color: var(--muted);
-}
-
 .toolbar button[aria-pressed="true"] {
-    border-color: var(--accent);
-    /* The accent at a lower alpha, taken from the accent itself so a colour
-       change reaches the pressed states too. */
     background: rgba(var(--accent-rgb), 0.18);
     color: var(--accent-text);
-    box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .toolbar button[aria-pressed="true"]:hover {
-    background: rgba(var(--accent-rgb), 0.25);
+    background: rgba(var(--accent-rgb), 0.26);
 }
 
-/* Icon-like toolbar buttons centre their glyphs on both axes rather than
-   resting them on the text baseline, so the link, inline code and quote
-   controls read like the letter buttons beside them. */
-.toolbar button[data-cmd="link"],
-.toolbar button[data-cmd="inlineCode"],
-.toolbar button[data-cmd="removeFormat"],
-.toolbar button[data-cmd="formatBlock"][data-val="blockquote"] {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-button svg {
+/* Hover shortcut tooltips on toolbar controls */
+.toolbar button[data-tip]::before {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 7px);
+    left: 50%;
+    transform: translateX(-50%) translateY(3px);
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: var(--tooltip-bg);
+    color: #f3f4f6;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
     pointer-events: none;
+    opacity: 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition:
+        opacity 120ms ease,
+        transform 120ms ease;
+    z-index: 30;
+}
+
+.toolbar button[data-tip]:not(:disabled):hover::before {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+.toolbar .dropdown-menu button[data-tip]::before {
+    display: none;
 }
 
 .toolbar .sep {
     width: 1px;
-    margin: 2px 4px;
+    height: 18px;
+    margin: 0 6px;
     background: var(--border);
 }
 
-/*
- * The one report surface: pasted content that lost something, a saved message
- * that was added or removed, an import that failed. It sits on its own layer
- * above the header, so it is never clipped by the card and never moves the
- * layout it reports on. The hidden state carries it off the top of the
- * viewport; the visible state drops it to just over the header bar.
- *
- * position is fixed and pointer-events is none: the notice must never take a
- * click meant for the control underneath it, and it clears itself.
- */
+.tb-spacer {
+    flex: 1 1 8px;
+}
+
+/* ---------- Heading dropdown ---------- */
+
+.dropdown {
+    position: relative;
+}
+
+.dropdown-toggle {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--text);
+}
+
+.dropdown-toggle::after {
+    width: 6px;
+    height: 6px;
+    border-right: 1.6px solid currentColor;
+    border-bottom: 1.6px solid currentColor;
+    transform: rotate(45deg) translateY(-1px);
+    opacity: 0.65;
+    content: "";
+}
+
+.dropdown-toggle.is-active {
+    background: rgba(var(--accent-rgb), 0.18);
+    color: var(--accent-text);
+}
+
+.dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 100%;
+    padding: 5px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    box-shadow: var(--shadow-menu);
+}
+
+.dropdown-menu[hidden] {
+    display: none;
+}
+
+.dropdown-menu button {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 5px 10px;
+    color: var(--text);
+    white-space: nowrap;
+}
+
+.dropdown-menu button[aria-checked="true"] {
+    background: rgba(var(--accent-rgb), 0.18);
+    color: var(--accent-text);
+}
+
+#headingToggle {
+    width: 6.4rem;
+    padding: 0 9px;
+}
+
+#headingMenu {
+    width: 7.4rem;
+}
+
+/* ---------- Editor writing surface ---------- */
+
+#editor {
+    position: relative;
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+    outline: none;
+    font-size: 15px;
+    line-height: 1.55;
+    tab-size: 4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#editor.is-empty::before {
+    content: attr(aria-placeholder);
+    position: absolute;
+    color: var(--muted);
+    pointer-events: none;
+    font-family: inherit;
+    font-size: 15px;
+}
+
+#editor > :first-child {
+    margin-top: 0;
+}
+
+#editor p {
+    margin: 0 0 8px;
+}
+
+#editor p:last-child {
+    margin-bottom: 0;
+}
+
+#editor h1,
+#editor h2,
+#editor h3,
+#editor h4,
+#editor h5,
+#editor h6 {
+    margin: 14px 0 8px;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+}
+
+#editor ul,
+#editor ol {
+    margin: 6px 0 10px;
+    padding-left: 24px;
+}
+
+#editor li {
+    margin: 3px 0;
+}
+
+#editor blockquote {
+    margin: 10px 0;
+    padding: 4px 14px;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+}
+
+#editor pre {
+    overflow-x: auto;
+    margin: 10px 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--code-bg);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+#editor code {
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--code-bg);
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#editor pre code {
+    padding: 0;
+    border: none;
+    background: none;
+    font-weight: 400;
+}
+
+#editor a {
+    color: var(--accent-text);
+    text-underline-offset: 2px;
+}
+
+/* ---------- Docked card footer ---------- */
+
+.editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+    background: var(--surface-elevated);
+}
+
+.footer-left,
+.footer-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.editor-meta {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    padding: 0 6px;
+}
+
+.editor-meta[hidden] {
+    display: none;
+}
+
+.footer-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    border: none;
+    border-radius: var(--radius-ctl);
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease;
+}
+
+.footer-btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--text);
+}
+
+.footer-btn[aria-pressed="true"],
+.footer-btn[aria-expanded="true"] {
+    background: rgba(var(--accent-rgb), 0.16);
+    color: var(--accent-text);
+}
+
+.footer-btn:disabled,
+.footer-btn:disabled:hover {
+    opacity: 0.4;
+    background: transparent;
+    color: var(--muted);
+    cursor: default;
+}
+
+.saved-count-pill {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+}
+
+.saved-count-pill[hidden] {
+    display: none;
+}
+
+.clear-entry-btn:hover:not(:disabled) {
+    background: rgba(var(--danger-rgb), 0.14);
+    color: var(--danger);
+}
+
+#copyBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border: none;
+    border-radius: var(--radius-ctl);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        opacity 120ms ease,
+        filter 120ms ease;
+}
+
+#copyBtn:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+#copyBtn:disabled {
+    background: var(--surface-hover);
+    color: var(--muted);
+    cursor: default;
+    opacity: 0.55;
+}
+
+#copyBtn.is-copied,
+#copyBtn.is-copied:disabled {
+    background: rgba(var(--accent-rgb), 0.2);
+    color: var(--accent-text);
+    opacity: 1;
+}
+
+/* ---------- Toast notice ---------- */
+
 .notice {
     position: fixed;
     top: 0;
     right: auto;
     bottom: auto;
     left: 50%;
-    z-index: 50;
+    z-index: 60;
     margin: 0;
     width: max-content;
     max-width: min(560px, calc(100vw - 24px));
-    padding: 8px 14px;
+    padding: 9px 14px;
     border: 1px solid var(--border-strong);
     border-left: 3px solid var(--accent);
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--panel);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    box-shadow: var(--shadow-menu);
     color: var(--text);
     font-size: 13px;
-    /* A saved message's name can be one unbroken run of 120 characters. */
     overflow-wrap: anywhere;
     opacity: 0;
     pointer-events: none;
@@ -375,7 +759,7 @@ button svg {
 
 .notice.is-visible {
     opacity: 1;
-    transform: translate(-50%, 8px);
+    transform: translate(-50%, 10px);
 }
 
 .notice.is-error {
@@ -391,10 +775,10 @@ button svg {
 
 .notice-action {
     flex: none;
-    padding: 3px 9px;
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    background: var(--bg);
+    padding: 4px 10px;
+    border: none;
+    border-radius: 5px;
+    background: rgba(var(--accent-rgb), 0.16);
     color: var(--accent-text);
     font-family: inherit;
     font-size: 12px;
@@ -403,352 +787,310 @@ button svg {
 }
 
 .notice-action:hover {
-    border-color: var(--accent);
-    background: rgba(var(--accent-rgb), 0.18);
+    background: rgba(var(--accent-rgb), 0.26);
 }
 
-/* The motion is how the notice arrives, not what it says. */
 @media (prefers-reduced-motion: reduce) {
-    .notice {
+    body,
+    .notice,
+    .saved-drawer {
         transition: none;
+        animation: none;
     }
 }
 
-.dropdown {
-    position: relative;
+/* ---------- Saved messages slide-in side panel ---------- */
+
+@keyframes saved-slide-in {
+    from {
+        transform: translateX(100%);
+    }
+    to {
+        transform: translateX(0);
+    }
 }
 
-.dropdown-toggle {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    justify-content: center;
-}
-
-/*
- * Drawn with borders rather than the "▾" glyph. The glyph's ink sits below the
- * centre of its line box (the font reserves descent space the triangle never
- * uses), so it read low in the button on every platform. A border triangle is
- * a plain 5x4 box, which flex centres on both axes, and it follows the text
- * colour through currentColor, so the muted and accent states above still hold.
- */
-.dropdown-toggle::after {
-    width: 0;
-    height: 0;
-    border-top: 4px solid currentColor;
-    border-right: 2.5px solid transparent;
-    border-left: 2.5px solid transparent;
-    color: var(--muted);
-    content: "";
-}
-
-/*
- * The label already names the level in use, so the toggle carries the accent
- * like a pressed format button while the caret is on a heading.
- */
-.dropdown-toggle.is-active {
-    border-color: var(--accent);
-    color: var(--accent-text);
-}
-
-.dropdown-menu {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    z-index: 10;
+.saved-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    width: min(var(--saved-drawer-width), 100vw);
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    min-width: 100%;
-    padding: 4px;
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
     background: var(--panel);
-    box-shadow: 0 6px 16px rgb(0 0 0 / 45%);
+    border-left: 1px solid var(--border-strong);
+    box-shadow: -6px 0 24px rgba(0, 0, 0, 0.22);
 }
 
-/* The rule above outranks the user agent's display:none for [hidden]. */
-.dropdown-menu[hidden] {
+.saved-drawer:not([hidden]) {
+    animation: saved-slide-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.saved-drawer[hidden] {
     display: none;
 }
 
-.dropdown-menu button {
-    width: max-content;
-    text-align: left;
-}
-
-.dropdown-menu button[aria-checked="true"] {
-    border-color: var(--accent);
-    background: rgba(var(--accent-rgb), 0.18);
-    color: var(--accent-text);
-}
-
-/*
- * The heading control reserves a fixed width for its widest label ("Heading
- * 6") plus the caret, so the label changing level never moves the toolbar.
- * The menu matches the toggle and its options fill the width instead of
- * sizing to their own text.
- */
-#headingToggle {
-    width: 6.5rem;
-    /* The label sits left and the caret right; the fixed width keeps the
-       control from resizing as the label changes level. */
+.saved-drawer-head {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--border);
 }
 
-#headingMenu {
-    width: 6.5rem;
+.saved-drawer-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-#headingMenu button {
-    width: 100%;
-    white-space: nowrap;
-}
-
-/*
- * Drag strips on the card's two edges. They sit straddling the border so the
- * grab is centred on it, and a hover tint plus the east-west cursor is the
- * whole affordance. The drag widens the card in both directions, so it stays
- * centred in the column.
- */
-.resize-handle {
-    position: absolute;
-    /*
-     * The tint runs the full height of the card. Rounding the ends keeps the
-     * strip from finishing as a square block at the top and bottom while it
-     * still reaches both edges.
-     */
-    top: 0;
-    bottom: 0;
-    width: 8px;
-    border-radius: 4px;
-    z-index: 2;
-    cursor: ew-resize;
-    touch-action: none;
-}
-
-.resize-handle-left {
-    left: -4px;
-}
-
-.resize-handle-right {
-    right: -4px;
-}
-
-.resize-handle:hover {
-    background: rgba(var(--accent-rgb), 0.14);
-}
-
-.resize-handle.is-resizing {
-    background: rgba(var(--accent-rgb), 0.28);
-}
-
-body.is-resizing,
-body.is-resizing * {
-    cursor: ew-resize !important;
-    user-select: none;
-}
-
-@media (max-width: 863px) {
-    .resize-handle {
-        display: none;
-    }
-}
-
-#editor {
-    position: relative;
-    flex: 1;
-    overflow-y: auto;
-    padding: 16px 20px;
-    /*
-     * The focus ring below is drawn from this box, so it must carry the card's
-     * inner curve: 8px outside less the 1px border. Without it the ring runs
-     * square into the rounded bottom corners. The top corners meet the
-     * toolbar's divider and stay square.
-     */
-    border-radius: 0 0 7px 7px;
-    outline: none;
-    font-size: 14px;
-    /* The platform's own 1.25 ratio (see .mirror-field), so a new line in the
-       field sits where the preview will draw it. */
-    line-height: 1.25;
-    tab-size: 4;
-    white-space: pre-wrap;
-    /*
-     * A long unbroken run, a URL or a base64 blob, has no soft wrap
-     * opportunity inside it, so without this its width becomes the card's
-     * minimum and the whole column is pushed off screen.
-     */
-    overflow-wrap: anywhere;
-}
-
-/*
- * Positioned so the placeholder occupies the caret's line without adding a
- * box that would push the first paragraph down.
- */
-#editor.is-empty::before {
-    /* The hint and what a screen reader announces are the same attribute. */
-    content: attr(aria-placeholder);
-    position: absolute;
-    color: var(--muted);
-    pointer-events: none;
-    font-family: var(--mono);
-    font-size: 13px;
-}
-
-/*
- * The placeholder sits at the content edge, so a first child carrying a
- * default top margin would otherwise start a line below it.
- */
-#editor > :first-child {
-    margin-top: 0;
-}
-
-/*
- * The editor's own lines are divs, which carry no margin. Paste arrives as
- * paragraphs, though, and a p keeps the browser's 1em margins, so pasted
- * lines sit apart from one another and from the divs around them. The
- * serializer treats p and div alike, so the gap is display-only and is
- * taken out here.
- */
-#editor p {
+.saved-drawer-title h2 {
     margin: 0;
+    font-size: 15px;
+    font-weight: 600;
 }
 
-#editor:focus {
-    background: rgba(var(--accent-rgb), 0.02);
-    outline: 1px solid var(--accent-focus);
-    outline-offset: -1px;
-}
-
-#editor blockquote {
-    margin: 8px 0;
-    padding: 4px 12px;
-    border-left: 3px solid var(--accent);
+.saved-count-badge {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--surface-elevated);
+    border: 1px solid var(--border);
     color: var(--muted);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
 }
 
-#editor pre {
-    overflow-x: auto;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--code-bg);
-    font-family: var(--mono);
-    font-size: 13px;
+.saved-search {
+    padding: 12px 16px 10px;
+    border-bottom: 1px solid var(--border);
 }
 
-#editor code {
-    padding: 1px 5px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: var(--code-bg);
-    font-family: var(--mono);
-    font-size: 13px;
-    font-weight: 700;
+.saved-search[hidden] {
+    display: none;
 }
 
-#editor pre code {
-    padding: 0;
-    border: none;
-    background: none;
-    font-weight: 400;
-}
-
-#editor a {
-    color: var(--accent-text);
-}
-
-/*
- * The row beneath the field closes the write-copy loop: Copy, Preview and
- * Saved sit together rather than at opposite ends of the formatting bar.
- * It is not part of the card: the controls sit under the bordered entry,
- * centered on the column, so nothing draws a second field around them.
- */
-.editor-actions {
+.saved-search-box {
     position: relative;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
-    margin-top: 10px;
 }
 
-/*
- * One button treatment for the row, matching Preview's: inherited family,
- * the formatting bar's 13px size and its unhurried weight. Copy is no
- * longer filled, so the three controls differ only by their labels.
- */
-.editor-actions button {
-    min-height: 28px;
-    padding: 4px 9px;
+.saved-search-box svg {
+    position: absolute;
+    left: 10px;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.saved-search-input {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px 0 32px;
     border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    background: transparent;
+    border-radius: 7px;
+    background: var(--code-bg);
     color: var(--text);
     font-family: inherit;
     font-size: 13px;
+}
+
+.saved-search-input:focus {
+    outline: none;
+    border-color: var(--accent-focus);
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.18);
+}
+
+.saved-empty {
+    margin: 0;
+    padding: 20px 16px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+.saved-empty[hidden] {
+    display: none;
+}
+
+.saved-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0;
+    padding: 10px 12px;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.saved-item {
+    padding: 11px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface-elevated);
+    transition: border-color 120ms ease;
+}
+
+.saved-item:hover,
+.saved-item:focus-within {
+    border-color: var(--border-strong);
+}
+
+.saved-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.saved-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.saved-row-controls {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0.35;
+    transition: opacity 120ms ease;
+}
+
+.saved-item:hover .saved-row-controls,
+.saved-item:focus-within .saved-row-controls {
+    opacity: 1;
+}
+
+.saved-row-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--muted);
     cursor: pointer;
     transition:
-        border-color 120ms ease,
-        color 120ms ease,
         background-color 120ms ease,
-        box-shadow 120ms ease;
+        color 120ms ease;
 }
 
-.editor-actions button:hover {
-    border-color: var(--accent);
-    color: var(--accent-text);
+.saved-row-btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--text);
 }
 
-/*
- * The row's own controls carry the accent past their border: a soft halo on
- * the outside edge, kept off the menus they open so a list row is still a
- * row rather than a glowing control.
- */
-.editor-actions > button:hover,
-.editor-actions > .dropdown > .dropdown-toggle:hover {
-    box-shadow:
-        0 0 0 1px var(--accent),
-        0 0 12px 1px rgba(var(--accent-rgb), 0.55);
-}
-
-/* Copy is out while the entry is empty; it keeps the row's metrics. */
-.editor-actions button:disabled,
-.editor-actions button:disabled:hover {
-    border-color: var(--border);
-    color: var(--muted);
-    box-shadow: none;
+.saved-row-btn:disabled {
+    opacity: 0.3;
     cursor: default;
 }
 
-#copyBtn:not(:disabled) {
-    border-color: var(--accent);
+.saved-delete:hover:not(:disabled) {
+    background: rgba(var(--danger-rgb), 0.14);
+    color: var(--danger);
+}
+
+.saved-preview {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.saved-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.saved-action-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease;
+}
+
+.saved-action-chip:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-hover);
+}
+
+.saved-action-chip.primary {
+    border-color: transparent;
+    background: rgba(var(--accent-rgb), 0.16);
+    color: var(--accent-text);
+}
+
+.saved-action-chip.primary:hover {
     background: var(--accent);
     color: var(--accent-ink);
-    font-weight: 600;
 }
 
-#copyBtn:not(:disabled):hover {
-    border-color: var(--accent);
+.saved-actions {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-elevated);
+}
+
+.saved-actions button {
+    width: 100%;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: none;
+    border-radius: 7px;
+    background: var(--accent);
     color: var(--accent-ink);
-    filter: brightness(0.92);
-}
-
-#copyBtn.is-copied,
-#copyBtn.is-copied:disabled {
-    border-color: var(--accent);
-    background: rgba(var(--accent-rgb), 0.22);
-    color: var(--accent-text);
+    font-family: inherit;
+    font-size: 13px;
     font-weight: 600;
+    cursor: pointer;
+    transition: filter 120ms ease, opacity 120ms ease;
 }
 
-/*
- * The one read surface on demand: the journal field the entry will land in.
- * It is wide and tall rather than form-sized, because it shows the entry and
- * the entry is as long as it is.
- */
+.saved-actions button:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.saved-actions button:disabled {
+    background: var(--surface-hover);
+    color: var(--muted);
+    opacity: 0.55;
+    cursor: default;
+}
+
+/* ---------- Preview dialog & ServiceNow mirror ---------- */
+
 .preview-dialog {
     padding: 0;
     border: none;
@@ -756,30 +1098,21 @@ body.is-resizing * {
 }
 
 .preview-dialog::backdrop {
-    background: rgb(0 0 0 / 55%);
+    background: rgba(0, 0, 0, 0.55);
 }
 
-/*
- * The box behind the field is the field's own white: it is only ever visible
- * at the rounded corners the field's body does not cover, and what belongs
- * there is the platform, not the page behind the dialog. It is also the
- * containing block for the accent bar, so the bar spans the dialog's full
- * height rather than the entry's.
- */
 .preview-box {
     position: relative;
     display: flex;
     flex-direction: column;
     width: min(800px, 92vw);
-    /* A stub until there is anything to show: the box opens at 70px and grows
-       with the entry, capping at the viewport share the full preview used. */
     min-height: 70px;
     max-height: min(72dvh, 640px);
     border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-dialog);
     overflow: hidden;
-    background: #fff;
+    background: #ffffff;
 }
 
 .preview-bar {
@@ -791,7 +1124,7 @@ body.is-resizing * {
     gap: 8px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--border);
-    background: var(--panel);
+    background: var(--surface-elevated);
     color: var(--text);
 }
 
@@ -802,14 +1135,14 @@ body.is-resizing * {
     gap: 2px;
     padding: 2px;
     border: 1px solid var(--border);
-    border-radius: 5px;
-    background: var(--bg);
+    border-radius: 7px;
+    background: var(--code-bg);
 }
 
 .preview-tab {
     padding: 4px 10px;
     border: none;
-    border-radius: 3px;
+    border-radius: 5px;
     background: transparent;
     color: var(--muted);
     font-family: inherit;
@@ -831,35 +1164,59 @@ body.is-resizing * {
 .preview-bar-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
 }
 
 .preview-copy {
-    padding: 4px 10px;
-    border: 1px solid var(--accent);
-    border-radius: 4px;
-    background: var(--accent);
-    color: var(--accent-ink);
+    height: 28px;
+    padding: 0 10px;
+    border: none;
+    border-radius: var(--radius-ctl);
+    background: rgba(var(--accent-rgb), 0.16);
+    color: var(--accent-text);
     font-family: inherit;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease;
 }
 
 .preview-copy:hover:not(:disabled) {
-    filter: brightness(1.08);
+    background: var(--accent);
+    color: var(--accent-ink);
 }
 
 .preview-copy:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+    opacity: 0.4;
+    cursor: default;
 }
 
 .preview-copy.is-copied {
-    background: var(--bg);
+    background: rgba(var(--accent-rgb), 0.24);
     color: var(--accent-text);
-    border-color: var(--accent);
+}
+
+.preview-close {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-ctl);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.preview-close:hover {
+    background: var(--surface-hover);
+    color: var(--text);
 }
 
 .preview-stage {
@@ -872,11 +1229,11 @@ body.is-resizing * {
 
 .preview-raw {
     margin: 0;
-    padding: 12px 14px;
+    padding: 16px 18px;
     color: var(--text);
     font-family: var(--mono);
     font-size: 12.5px;
-    line-height: 1.5;
+    line-height: 1.55;
     white-space: pre-wrap;
     word-break: break-word;
     overflow-wrap: anywhere;
@@ -892,50 +1249,20 @@ body.is-resizing * {
     opacity: 0.9;
 }
 
-/* ---------- Work notes mirror ---------- */
-
-/*
- * The mirror is the platform rather than the app. Its type, colour and spacing
- * are fixed instead of themed, because a preview that followed the app's theme
- * would not be showing what the journal field will look like; every value here
- * is from the captured Polaris page in ex/jsonoutput3.json, which is the
- * authority for this block.
- *
- * The app frames it: the dialog and the scroll well are the app's, and only
- * what is inside the field is ServiceNow's.
- */
-
-/*
- * The page around the field. ServiceNow's own field div carries no padding and
- * no colour of its own - the widget it sits in supplies the white and the
- * inset - so the two are split the same way here, and the captured styles of
- * that div are what #mirror is measured against.
- */
+/* ServiceNow Polaris mirror (fixed platform styling) */
 .mirror-body {
-    /* The content sizes the box up to the cap, then the well scrolls. */
     flex: 1 1 auto;
     min-height: 0;
     overflow: auto;
-    padding: 12px;
-    padding-left: 0;
-    background: #fff;
+    padding: 14px 16px 16px 0;
+    background: #ffffff;
 }
 
 .mirror-field {
     color: rgb(16, 23, 26);
-    /*
-     * The platform's own reset leaves this at none, and it is inherited: the
-     * capture has none on everything that is not a list, while the UA sheet's
-     * disc and decimal still apply to ul and ol themselves. It has no visual
-     * effect outside a list item, and it is here because the capture is the
-     * authority for every value in this block.
-     */
     list-style-type: none;
     font-family: Lato, Arial, sans-serif;
     font-size: 12px;
-    /* A ratio, not the 15px it works out to here: the captured headings each
-       take 1.25 of their own size (a 24px h1 on a 30px line), which an
-       inherited length would flatten to 15px for all of them. */
     line-height: 1.25;
 }
 
@@ -949,12 +1276,6 @@ body.is-resizing * {
     font-size: 12px;
 }
 
-/*
- * Headings, lists and blockquotes keep the browser defaults at this 12px base,
- * which is what the capture shows: an h1 at 24px, a list at 40px of padding, a
- * blockquote at a 12px margin with 40px on each side. Only the three elements
- * ServiceNow customises are written out here.
- */
 .mirror-field pre {
     margin: 0 0 9px;
     padding: 8.5px;
@@ -964,37 +1285,20 @@ body.is-resizing * {
     color: rgb(74, 74, 74);
     font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
     font-size: 12px;
-    /* The capture reads "normal" (17.15px in the Menlo face it measured), and
-       pre keeps its lines unwrapped: a long one scrolls the field. */
     line-height: normal;
     white-space: pre;
+    overflow-x: auto;
 }
 
-/*
- * The empty field. A hint from the app rather than the platform, and grey
- * enough to read as a placeholder against the white it sits on.
- */
 .mirror-field.is-empty::before {
     content: attr(data-empty);
     color: #6c737c;
 }
 
-/*
- * The journal entry ServiceNow renders around the note: a gold accent bar on
- * the left edge and an author line of name and timestamp above the content.
- * The bar is the card component's accent: 4px, gold at 80% opacity. Values are
- * from the captured Polaris page, the same authority as the field below.
- */
 .journal-entry {
-    padding: 0 0 0 20px;
+    padding: 0 0 0 22px;
 }
 
-/*
- * The accent bar runs the dialog's full height rather than the entry's, so it
- * is positioned against the preview box and spans from its top to its bottom
- * edge. The box's own rounded corners clip it, so it carries no radius of its
- * own.
- */
 .journal-accent {
     position: absolute;
     left: 0;
@@ -1002,7 +1306,7 @@ body.is-resizing * {
     bottom: 0;
     width: 4px;
     background-color: rgb(255, 215, 0);
-    opacity: 0.8;
+    opacity: 0.85;
 }
 
 .journal-head {
@@ -1038,259 +1342,12 @@ body.is-resizing * {
     align-items: baseline;
     gap: 4px;
     white-space: nowrap;
-    font-size: 14px;
+    font-size: 13px;
     color: rgb(76, 86, 92);
-}
-
-.preview-close {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--muted);
-    font-family: inherit;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-}
-
-.preview-close:hover {
-    border-color: var(--border-strong);
-    background: var(--bg);
-    color: var(--text);
-}
-
-/* ---------- Saved messages ---------- */
-
-/*
- * The menu opens upward: the action row is the last thing on the card, so
- * there is nothing below it to open into. The dropdown is left unpositioned
- * inside the row, which makes the row the menu's containing block; centering
- * on the whole row rather than on the Saved button keeps the panel on screen
- * at any width.
- */
-.clear-entry-btn {
-    color: var(--muted);
-}
-
-.clear-entry-btn:hover:not(:disabled) {
-    border-color: var(--danger);
-    background: rgba(var(--danger-rgb), 0.12);
-    color: var(--danger);
-}
-
-.editor-actions .dropdown {
-    position: static;
-}
-
-.editor-actions .saved-menu {
-    top: auto;
-    bottom: calc(100% + 6px);
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: min(22rem, calc(100vw - 32px));
-    /* The base menu stretches to the row; this one sizes to the entries. */
-    min-width: 0;
-    gap: 6px;
-}
-
-.saved-search {
-    padding-bottom: 4px;
-}
-
-.saved-search[hidden] {
-    display: none;
-}
-
-.saved-search-input {
-    width: 100%;
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: var(--code-bg);
-    color: var(--text);
-    font-family: inherit;
-    font-size: 12.5px;
-}
-
-.saved-search-input:focus {
-    outline: 2px solid var(--accent-focus);
-    outline-offset: -1px;
-    border-color: var(--accent);
-}
-
-.saved-empty {
-    margin: 0;
-    padding: 6px 8px;
-    color: var(--muted);
-    font-size: 13px;
-}
-
-/*
- * The list scrolls rather than the panel, so the footer stays put however many
- * messages there are.
- */
-.saved-list {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    max-height: 45dvh;
-    overflow-y: auto;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.saved-item {
-    display: flex;
-    align-items: stretch;
-    gap: 2px;
-}
-
-/*
- * The rows are buttons inside the action row, so they would inherit its
- * outlined treatment; a row is a list line rather than a control on a bar, so
- * the border goes and the highlight comes instead.
- */
-.saved-item button {
-    border: 1px solid transparent;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--text);
-    font-family: inherit;
-    font-size: 13px;
-    cursor: pointer;
-}
-
-.saved-item button:hover {
-    border-color: transparent;
-    background: rgba(var(--accent-rgb), 0.18);
-    color: var(--accent-text);
-}
-
-/* The row is one target: name over preview, filling what the delete leaves. */
-.saved-insert {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 5px 8px;
-    text-align: left;
-}
-
-.saved-name {
-    font-size: 13px;
-    font-weight: 600;
-}
-
-/* One line, however long the message is, so rows stay a fixed height. */
-.saved-preview {
-    color: var(--muted);
-    font-size: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.saved-row-controls {
-    flex: none;
-    display: flex;
-    align-items: stretch;
-    gap: 1px;
-}
-
-.saved-row-btn {
-    flex: none;
-    padding: 0 7px;
-    color: var(--muted);
-    font-size: 13px;
-}
-
-.saved-row-btn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-}
-
-.saved-row-btn:disabled:hover {
-    background: transparent;
-    color: var(--muted);
-}
-
-.saved-delete:hover {
-    border-color: var(--danger);
-    background: rgba(var(--danger-rgb), 0.12);
-    color: var(--danger);
-}
-
-.name-duplicate {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    margin-top: 8px;
-    color: var(--muted);
-    font-size: 12.5px;
-    line-height: 1.35;
-    cursor: pointer;
-}
-
-.name-duplicate[hidden] {
-    display: none;
-}
-
-.name-duplicate input {
-    margin-top: 2px;
-}
-
-/* The rule above outranks the user agent's display:none for [hidden]. */
-.saved-empty[hidden] {
-    display: none;
-}
-
-.saved-actions {
-    display: flex;
-    gap: 4px;
-    padding-top: 6px;
-    border-top: 1px solid var(--border);
-}
-
-/* The one footer action; it stretches the row it sits in. */
-.saved-actions button {
-    flex: 1;
-    padding: 5px 8px;
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    background: transparent;
-    color: var(--text);
-    font-family: inherit;
-    font-size: 13px;
-    cursor: pointer;
-}
-
-.saved-actions button:hover {
-    border-color: var(--accent);
-    color: var(--accent-text);
-}
-
-.saved-actions button:disabled {
-    border-color: var(--border);
-    color: var(--muted);
-    cursor: default;
 }
 
 /* ---------- Dialogs ---------- */
 
-/*
- * The dialog box itself stays transparent and unpadded, so every click that
- * lands on it rather than on the form is a click on the backdrop.
- */
 .link-dialog,
 .name-dialog,
 .settings-dialog,
@@ -1304,73 +1361,64 @@ body.is-resizing * {
 .name-dialog::backdrop,
 .settings-dialog::backdrop,
 .tutorial-dialog::backdrop {
-    background: rgb(0 0 0 / 55%);
+    background: rgba(0, 0, 0, 0.55);
 }
 
 .link-form,
-.name-form,
-.settings-form {
+.name-form {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    width: min(22rem, calc(100vw - 32px));
+    gap: 8px;
+    width: min(24rem, calc(100vw - 32px));
     max-width: 100%;
-    padding: 16px;
+    padding: 18px 20px;
     border: 1px solid var(--border-strong);
-    border-radius: 6px;
+    border-radius: var(--radius-dialog);
     background: var(--panel);
-    box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+    box-shadow: var(--shadow-dialog);
+    color: var(--text);
 }
 
-/*
- * The URL row is a direct child of the form, so the form's stretch reaches
- * it. The text row is nested, and its input would otherwise fall back to the
- * intrinsic width of an input box, so it stretches its own children.
- */
 .link-text {
     display: flex;
     flex-direction: column;
     gap: 6px;
 }
 
-/* The rule above outranks the user agent's display:none for [hidden]. */
 .link-text[hidden] {
     display: none;
 }
 
 .link-form h2,
-.name-form h2,
-.settings-form h2 {
-    margin: 0 0 6px;
+.name-form h2 {
+    margin: 0 0 4px;
     font-size: 15px;
+    font-weight: 600;
 }
 
 .link-form label,
 .name-form label {
     color: var(--muted);
     font-size: 12px;
+    font-weight: 500;
 }
 
-.link-form input,
-.name-form input {
-    padding: 6px 8px;
+.link-form input[type="text"],
+.name-form input[type="text"] {
+    padding: 8px 10px;
     border: 1px solid var(--border-strong);
-    border-radius: 4px;
+    border-radius: 7px;
     background: var(--code-bg);
     color: var(--text);
     font-family: inherit;
-    font-size: 13px;
+    font-size: 13.5px;
 }
 
-/*
- * The border colour alone is what hover does, so focus adds a ring: a
- * keyboard user has to be able to see where the typing will land.
- */
-.link-form input:focus,
-.name-form input:focus {
-    border-color: var(--accent);
-    outline: 2px solid var(--accent-focus);
-    outline-offset: 1px;
+.link-form input[type="text"]:focus,
+.name-form input[type="text"]:focus {
+    outline: none;
+    border-color: var(--accent-focus);
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.18);
 }
 
 .link-error {
@@ -1379,186 +1427,120 @@ body.is-resizing * {
     font-size: 12px;
 }
 
+.name-duplicate {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.name-duplicate[hidden] {
+    display: none;
+}
+
+.name-duplicate input {
+    margin-top: 2px;
+}
+
 .dialog-actions {
     display: flex;
     justify-content: flex-end;
     gap: 6px;
-    margin-top: 8px;
+    margin-top: 10px;
 }
 
 .dialog-actions button {
-    padding: 5px 12px;
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
+    height: 32px;
+    padding: 0 13px;
+    border: none;
+    border-radius: var(--radius-ctl);
     background: transparent;
-    color: var(--text);
+    color: var(--muted);
     font-family: inherit;
     font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease,
+        filter 120ms ease;
 }
 
-.dialog-actions button:hover {
-    border-color: var(--accent);
-    color: var(--accent-text);
+.dialog-actions button:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--text);
 }
 
 .dialog-actions button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
-
-.dialog-actions button:disabled:hover {
-    border-color: var(--border-strong);
-    color: var(--text);
+    opacity: 0.4;
+    cursor: default;
 }
 
 .dialog-actions .primary {
-    border-color: var(--accent);
     background: var(--accent);
     color: var(--accent-ink);
     font-weight: 600;
 }
 
-.dialog-actions .primary:hover {
+.dialog-actions .primary:hover:not(:disabled) {
+    background: var(--accent);
     color: var(--accent-ink);
-    filter: brightness(0.92);
+    filter: brightness(1.08);
 }
 
-.dialog-actions .primary:disabled:hover {
-    border-color: var(--accent);
-    color: var(--accent-ink);
-    filter: none;
-}
-
-/*
- * Remove link is destructive and sits apart from Cancel and Insert, which
- * stay together on the right.
- */
 .dialog-actions .danger {
     margin-right: auto;
-    border-color: var(--danger);
     color: var(--danger);
 }
 
-.dialog-actions .danger:hover {
-    border-color: var(--danger);
-    background: rgba(var(--danger-rgb), 0.12);
+.dialog-actions .danger:hover:not(:disabled) {
+    background: rgba(var(--danger-rgb), 0.14);
     color: var(--danger);
 }
 
-/* The rule above outranks the user agent's display:none for [hidden]. */
 .dialog-actions button[hidden] {
     display: none;
 }
 
-/* ---------- Keyboard shortcut reference ---------- */
+/* ---------- Settings dialog ---------- */
 
-.shortcut-list {
+.settings-form {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    width: min(650px, calc(100vw - 32px));
+    height: min(490px, calc(100dvh - 32px));
+    max-height: calc(100dvh - 32px);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-dialog);
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: var(--shadow-dialog);
+    overflow: hidden;
 }
 
-/* A fixed first column keeps the chords in one line down the list. */
-.shortcut-list li {
-    display: grid;
-    grid-template-columns: 8.75rem 1fr;
-    gap: 12px;
-    align-items: baseline;
-}
-
-.shortcut-keys {
-    color: var(--accent-text);
-    font-family: var(--mono);
-    font-size: 12px;
-    white-space: nowrap;
-}
-
-.shortcut-list li span + span {
-    font-size: 13px;
-}
-
-/* ---------- Settings ---------- */
-
-/* The gear is an icon button, not a glyph; the SVG is centred rather than
-   left to sit on the text baseline like the letter buttons beside it. */
-#settingsBtn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-/* A labelled row for a control that is not a text or colour field. */
-.settings-row {
+.settings-head {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-top: 10px;
-    font-size: 13px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
 }
 
-/*
- * The theme switch shows one icon: the sun while the editor is dark (press
- * for light), the moon while it is light. Both are in the markup so the swap
- * is a display rule rather than DOM the script has to rebuild. It carries the
- * settings controls' button treatment because it no longer sits in the
- * header.
- */
-#themeToggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 28px;
-    padding: 4px 9px;
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    background: transparent;
-    color: var(--text);
-    cursor: pointer;
-    transition:
-        border-color 120ms ease,
-        color 120ms ease;
-}
-
-#themeToggle:hover {
-    border-color: var(--accent);
-    color: var(--accent-text);
-}
-
-#themeToggle .theme-icon {
-    display: block;
-    width: 14px;
-    height: 14px;
-}
-
-#themeToggle .theme-icon-moon,
-:root[data-theme="light"] #themeToggle .theme-icon-sun {
-    display: none;
-}
-
-:root[data-theme="light"] #themeToggle .theme-icon-moon {
-    display: block;
-}
-
-/* Two columns, wider than the single-field dialogs: the section list on the
-   left, the setting beside it on the right. The height is fixed rather than
-   fitted to the active panel so switching sections or expanding details never
-   resizes the dialog or shifts the sidebar under the pointer. */
-.settings-form {
-    width: min(34rem, calc(100vw - 32px));
-    height: min(28rem, calc(100dvh - 32px));
-    max-height: calc(100dvh - 32px);
+.settings-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
 }
 
 .settings-body {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
-    gap: 12px;
 }
 
 .settings-nav {
@@ -1566,36 +1548,55 @@ body.is-resizing * {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    width: 11rem;
+    width: 196px;
     margin: 0;
-    padding: 0;
-    padding-right: 12px;
+    padding: 12px 10px;
+    background: var(--surface-elevated);
     border-right: 1px solid var(--border);
     list-style: none;
+    overflow-y: auto;
+}
+
+.settings-nav-group {
+    padding: 10px 10px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+}
+
+.settings-nav-group:first-child {
+    padding-top: 2px;
 }
 
 .settings-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     width: 100%;
-    padding: 6px 8px;
-    border: 1px solid transparent;
-    border-radius: 4px;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 7px;
     background: transparent;
-    color: var(--text);
+    color: var(--muted);
     font-family: inherit;
     font-size: 13px;
+    font-weight: 500;
     text-align: left;
     cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease;
 }
 
 .settings-nav-item:hover {
-    background: rgba(var(--accent-rgb), 0.18);
-    color: var(--accent-text);
+    background: var(--surface-hover);
+    color: var(--text);
 }
 
-/* The current section reads as pressed, like a toolbar button in use. */
 .settings-nav-item[aria-current="true"] {
-    border-color: var(--accent);
-    background: rgba(var(--accent-rgb), 0.18);
+    background: rgba(var(--accent-rgb), 0.16);
     color: var(--accent-text);
 }
 
@@ -1605,70 +1606,215 @@ body.is-resizing * {
     min-height: 0;
     overflow-y: auto;
     scrollbar-gutter: stable;
-    padding-left: 12px;
+    padding: 20px 24px;
 }
 
-.settings-panel h3 {
-    margin: 0;
-    font-size: 14px;
-}
-
-.settings-panel h4 {
-    margin: 12px 0 0;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
-}
-
-/* The rule above outranks the user agent's display:none for [hidden]. */
 .settings-panel[hidden] {
     display: none;
 }
 
-/* A panel control: a label over a control, spaced off the heading. */
-.settings-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 10px;
-    font-size: 13px;
+.settings-panel h3 {
+    margin: 0 0 16px;
+    font-size: 15px;
+    font-weight: 600;
 }
 
-.settings-field input[type="color"] {
-    width: 3rem;
-    height: 2rem;
-    padding: 0;
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    background: var(--panel);
-    cursor: pointer;
+.setting-block {
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
 }
 
-/* The one checkbox preference: label and box on one line. */
-.settings-check {
+.setting-block:first-of-type {
+    padding-top: 0;
+    border-top: none;
+}
+
+.settings-row,
+.settings-switch-row {
     display: flex;
-    gap: 8px;
     align-items: center;
-    margin-top: 10px;
-    font-size: 13px;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.settings-switch-row {
     cursor: pointer;
+}
+
+.setting-label {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.setting-desc {
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+}
+
+/* Segmented Theme control */
+.segmented {
+    display: inline-flex;
+    flex: none;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    gap: 2px;
+}
+
+.segmented button {
+    padding: 5px 11px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease;
+}
+
+.segmented button:hover {
+    color: var(--text);
+}
+
+.segmented button[aria-pressed="true"] {
+    background: var(--surface-elevated);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+/* Curated accent swatches */
+.swatch-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.swatch {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 100ms ease;
+}
+
+.swatch:hover {
+    transform: scale(1.1);
+}
+
+.swatch.is-selected {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
+.custom-swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 2px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--code-bg);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.custom-swatch input[type="color"] {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+.btn-link-reset {
+    padding: 4px 8px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.btn-link-reset:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+}
+
+/* Pure CSS toggle switch on native checkbox */
+.toggle-switch {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    flex: none;
+    width: 38px;
+    height: 22px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--border-strong);
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+
+.toggle-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: transform 140ms ease;
+}
+
+.toggle-switch:checked {
+    background: var(--accent);
+}
+
+.toggle-switch:checked::after {
+    transform: translateX(16px);
 }
 
 .settings-actions {
     display: flex;
-    gap: 4px;
-    margin-top: 10px;
+    flex: none;
+    gap: 6px;
 }
 
 .settings-actions button {
-    padding: 3px 8px;
+    height: 32px;
+    padding: 0 12px;
     border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    background: transparent;
+    border-radius: 7px;
+    background: var(--surface-elevated);
     color: var(--text);
     font-family: inherit;
-    font-size: 12px;
+    font-size: 12.5px;
+    font-weight: 500;
     cursor: pointer;
+    transition:
+        border-color 120ms ease,
+        color 120ms ease;
 }
 
 .settings-actions button:hover {
@@ -1676,19 +1822,55 @@ body.is-resizing * {
     color: var(--accent-text);
 }
 
-/* A sentence of context under a settings heading, not a control. */
-.settings-note {
-    max-width: 28rem;
-    margin: 10px 0 0;
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.5;
+/* Keyboard shortcuts with kbd keycaps */
+.shortcut-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-/*
- * The admin properties that decide whether pasted markup renders. They are
- * reference material, not a step, so they stay collapsed until asked for.
- */
+.shortcut-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+}
+
+.shortcut-label {
+    color: var(--text);
+}
+
+.shortcut-keys {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    flex: none;
+}
+
+.shortcut-keys kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    border-bottom-width: 2px;
+    background: var(--surface-elevated);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+}
+
 .settings-details {
     margin-top: 14px;
     padding-top: 12px;
@@ -1697,7 +1879,8 @@ body.is-resizing * {
 
 .settings-details summary {
     color: var(--muted);
-    font-size: 12px;
+    font-size: 12.5px;
+    font-weight: 500;
     cursor: pointer;
 }
 
@@ -1732,20 +1915,16 @@ body.is-resizing * {
 
 /* ---------- Tutorial ---------- */
 
-/*
- * Wider than Settings because a step carries a screenshot beside its prose,
- * and capped against the viewport so the footer never falls off a short
- * window. The body is the only part that scrolls.
- */
 .tutorial-box {
     display: flex;
     flex-direction: column;
     width: min(46rem, calc(100vw - 32px));
     max-height: min(88dvh, 820px);
     border: 1px solid var(--border-strong);
-    border-radius: 6px;
+    border-radius: var(--radius-dialog);
     background: var(--panel);
-    box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+    color: var(--text);
+    box-shadow: var(--shadow-dialog);
     overflow: hidden;
 }
 
@@ -1754,7 +1933,7 @@ body.is-resizing * {
     flex-wrap: nowrap;
     align-items: center;
     gap: 12px;
-    padding: 8px 14px;
+    padding: 10px 16px;
     border-bottom: 1px solid var(--border);
 }
 
@@ -1781,8 +1960,8 @@ body.is-resizing * {
     width: 28px;
     height: 28px;
     padding: 0;
-    border: 1px solid transparent;
-    border-radius: 4px;
+    border: none;
+    border-radius: var(--radius-ctl);
     background: transparent;
     color: var(--muted);
     font-family: inherit;
@@ -1792,7 +1971,7 @@ body.is-resizing * {
 }
 
 .tutorial-close:hover {
-    border-color: var(--border-strong);
+    background: var(--surface-hover);
     color: var(--text);
 }
 
@@ -1800,7 +1979,7 @@ body.is-resizing * {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    padding: 18px;
+    padding: 18px 20px;
 }
 
 .tutorial-step {
@@ -1809,7 +1988,6 @@ body.is-resizing * {
     gap: 12px;
 }
 
-/* The rule above outranks the user agent's display:none for [hidden]. */
 .tutorial-step[hidden] {
     display: none;
 }
@@ -1821,29 +1999,24 @@ body.is-resizing * {
 
 .tutorial-step p {
     margin: 0;
-    font-size: 13px;
+    font-size: 13.5px;
     line-height: 1.55;
 }
 
 .tutorial-step code {
-    padding: 1px 4px;
+    padding: 1px 5px;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: 4px;
     background: var(--code-bg);
     font-family: var(--mono);
     font-size: 12px;
 }
 
-/*
- * The clipboard text, shown as the user will see it: monospace, with the
- * [code] delimiters in the same size as the markup they wrap. It wraps rather
- * than scrolling sideways, because a wrapped line still reads as text.
- */
 .tutorial-copied {
     margin: 0;
     padding: 10px 12px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--code-bg);
     color: var(--text);
     font-family: var(--mono);
@@ -1862,14 +2035,9 @@ body.is-resizing * {
     width: 100%;
     height: auto;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 8px;
 }
 
-/*
- * The two captures are the same UI in each palette; only one is shown. The
- * img in each selector outranks the display:block the figure gives every
- * image.
- */
 .tutorial-figure img.tutorial-shot-light {
     display: none;
 }
@@ -1894,10 +2062,16 @@ body.is-resizing * {
     gap: 12px;
     padding: 12px 18px;
     border-top: 1px solid var(--border);
+    background: var(--surface-elevated);
 }
 
-.tutorial-foot .settings-check {
-    margin-top: 0;
+.settings-check {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
 }
 
 .tutorial-actions {
@@ -1913,10 +2087,13 @@ body.is-resizing * {
         flex-direction: row;
         flex-wrap: wrap;
         width: 100%;
-        padding-right: 0;
-        padding-bottom: 8px;
+        padding: 8px 10px;
         border-right: none;
         border-bottom: 1px solid var(--border);
+    }
+
+    .settings-nav-group {
+        display: none;
     }
 
     .settings-nav-item {
@@ -1924,7 +2101,7 @@ body.is-resizing * {
     }
 
     .settings-panels {
-        padding-left: 0;
+        padding: 16px;
     }
 
     .tutorial-foot {

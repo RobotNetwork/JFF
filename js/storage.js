@@ -8,6 +8,7 @@ const storageKeys = {
     theme: "theme",
     accent: "accent",
     clearAfterCopy: "clearAfterCopy",
+    showWordCount: "showWordCount",
     tutorialHidden: "tutorialHidden",
     editorWidth: "editorWidth",
 };

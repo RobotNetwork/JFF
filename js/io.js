@@ -107,6 +107,7 @@ buildTooltips();
 buildShortcutList();
 restoreAccent();
 restoreClearAfterCopy();
+restoreShowWordCount();
 
 /*
  * A restored entry is the baseline the undo stack starts from, so it is in

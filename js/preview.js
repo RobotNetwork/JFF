@@ -165,39 +165,40 @@ function setPreviewMode(mode) {
     mirrorBody.scrollTop = 0;
 }
 
-/*
- * The field is rendered as the dialog opens rather than on every keystroke
- * behind a closed one, which is what makes it never a frame behind the entry:
- * the render is taken from the editor at the moment it is shown. showModal
- * throws on a dialog that is already open, so the open state is checked
- * rather than assumed.
- */
-function openPreviewDialog() {
-    if (previewDialog.open) return;
-
-    /* Nothing to show: the dialog does not open over an empty entry. */
-    if (editorIsEmpty()) return;
-
+function refreshPreviewContent() {
     renderMirror(serializedBody());
     setPreviewMode(previewMode);
 
-    /* The timestamp is the current local time, taken as the dialog opens. */
     const now = new Date();
     journalTime.dateTime = now.toISOString();
     journalTime.textContent = formatJournalTime(now);
+}
+
+function closePreview() {
+    if (previewDialog.open) {
+        previewDialog.close();
+    }
+}
+
+function openPreviewDialog() {
+    if (previewDialog.open) return;
+
+    /* Nothing to show: the preview does not open over an empty entry. */
+    if (editorIsEmpty()) {
+        showNotice("Nothing to preview yet.");
+        return;
+    }
+
+    refreshPreviewContent();
 
     previewOpen = true;
     previewDialog.showModal();
-
-    /* The scroll well keeps its position while the dialog is closed, so a
-       preview scrolled to the bottom would reopen there. Each open starts at
-       the top. */
     mirrorBody.scrollTop = 0;
 }
 
 function togglePreviewDialog() {
     if (previewDialog.open) {
-        previewDialog.close();
+        closePreview();
     } else {
         openPreviewDialog();
     }
@@ -250,15 +251,13 @@ previewCopy.addEventListener("click", () => {
 });
 
 previewClose.addEventListener("click", () => {
-    previewDialog.close();
+    closePreview();
 });
 
 closeOnBackdrop(previewDialog, () => {
     previewDialog.close();
 });
 
-/* Every way out comes through here: the button, Escape, the backdrop, or a
-   form method=dialog in some later version of this. */
 previewDialog.addEventListener("close", () => {
     previewOpen = false;
 });

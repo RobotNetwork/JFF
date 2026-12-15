@@ -225,10 +225,6 @@ document.addEventListener("mousedown", (event) => {
     if (!headingMenu.hidden && !event.target.closest("#headingDropdown")) {
         closeHeadingMenu();
     }
-
-    if (!savedMenu.hidden && !event.target.closest("#savedDropdown")) {
-        setSavedMenuOpen(false);
-    }
 });
 
 /*

@@ -533,4 +533,134 @@ describe("Keyboard shortcuts, toolbar commands, and editing", () => {
             "[code]<h1>Title</h1>[/code]\n[code]<ul><li>one</li><li>two</li></ul>[/code]",
         );
     });
+
+    it("toggles modal preview with Ctrl+Alt+P (by code or key) and toggles settings with Ctrl+/", async () => {
+        await app.resetEditor("<p>Preview body</p>");
+
+        const res = await app.evaluate(() => {
+            const pressOn = (target, init) =>
+                target.dispatchEvent(
+                    new KeyboardEvent("keydown", {
+                        bubbles: true,
+                        cancelable: true,
+                        ctrlKey: true,
+                        ...init,
+                    }),
+                );
+
+            editor.focus();
+            pressOn(editor, { code: "KeyP", altKey: true });
+            const openedByCode = previewDialog.open;
+
+            pressOn(document.body, { key: "p", altKey: true });
+            const closedByKey = !previewDialog.open;
+
+            pressOn(editor, { key: "p", altKey: true });
+            const openedByKey = previewDialog.open;
+            previewDialog.close();
+
+            pressOn(editor, { key: "/" });
+            const settingsOpened = settingsDialog.open;
+
+            pressOn(document.body, { key: "/" });
+            const settingsClosed = !settingsDialog.open;
+
+            return {
+                openedByCode,
+                closedByKey,
+                openedByKey,
+                settingsOpened,
+                settingsClosed,
+            };
+        });
+
+        assert.deepEqual(res, {
+            openedByCode: true,
+            closedByKey: true,
+            openedByKey: true,
+            settingsOpened: true,
+            settingsClosed: true,
+        });
+    });
+
+    it("toggles word and character count in settings and persists to localStorage", async () => {
+        await app.resetEditor("<p>one two three</p>");
+
+        const res = await app.evaluate(() => {
+            const initiallyVisible = !editorMeta.hidden && editorMeta.textContent.includes("3 words");
+
+            showWordCountInput.checked = false;
+            showWordCountInput.dispatchEvent(new Event("change"));
+
+            const hiddenAfterOff = editorMeta.hidden;
+            const storedOff = window.localStorage.getItem(storageKeys.showWordCount);
+
+            restoreShowWordCount();
+            const stillHiddenAfterRestore = editorMeta.hidden;
+
+            showWordCountInput.checked = true;
+            showWordCountInput.dispatchEvent(new Event("change"));
+
+            const visibleAgain = !editorMeta.hidden && editorMeta.textContent.includes("3 words");
+
+            return {
+                initiallyVisible,
+                hiddenAfterOff,
+                storedOff,
+                stillHiddenAfterRestore,
+                visibleAgain,
+            };
+        });
+
+        assert.deepEqual(res, {
+            initiallyVisible: true,
+            hiddenAfterOff: true,
+            storedOff: "false",
+            stillHiddenAfterRestore: true,
+            visibleAgain: true,
+        });
+    });
+
+    it("allows narrowing the editor below 840px down to the minimum bound", async () => {
+        const res = await app.evaluate(() => {
+            const clampedSmall = clampMainWidth(200);
+            const clampedMid = clampMainWidth(500);
+            persistEditorWidth(500);
+            const stored = window.localStorage.getItem(storageKeys.editorWidth);
+            resetEditorWidth();
+            const clearedAfterReset = window.localStorage.getItem(storageKeys.editorWidth);
+
+            return { clampedSmall, clampedMid, stored, clearedAfterReset };
+        });
+
+        assert.deepEqual(res, {
+            clampedSmall: 360,
+            clampedMid: 500,
+            stored: "500",
+            clearedAfterReset: null,
+        });
+    });
+
+    it("keeps saved messages slide-in panel open while interacting with the editor", async () => {
+        await app.resetEditor("<p>draft</p>");
+
+        const res = await app.evaluate(() => {
+            setSavedMenuOpen(true);
+            const openClass = document.body.classList.contains("saved-drawer-open");
+
+            editor.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+            const stillOpenAfterEditorClick = !savedMenu.hidden;
+
+            setSavedMenuOpen(false);
+            const closedClass = !document.body.classList.contains("saved-drawer-open");
+
+            return { openClass, stillOpenAfterEditorClick, closedClass };
+        });
+
+        assert.deepEqual(res, {
+            openClass: true,
+            stillOpenAfterEditorClick: true,
+            closedClass: true,
+        });
+    });
 });

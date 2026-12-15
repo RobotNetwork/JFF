@@ -21,15 +21,41 @@ const editingShortcuts = [
     { key: "u", cmd: "underline" },
     { key: "k", cmd: "link" },
     { key: "x", shift: true, cmd: "strikeThrough" },
-    { code: "Digit7", shift: true, cmd: "insertOrderedList" },
-    { code: "Digit8", shift: true, cmd: "insertUnorderedList" },
-    { code: "Period", shift: true, cmd: "formatBlock", val: "blockquote" },
-    { code: "Backquote", cmd: "inlineCode" },
-    { code: "Backquote", shift: true, cmd: "codeBlock" },
-    { code: "Backslash", cmd: "removeFormat" },
+    {
+        code: "Digit7",
+        key: "7",
+        altKeys: ["&"],
+        shift: true,
+        cmd: "insertOrderedList",
+    },
+    {
+        code: "Digit8",
+        key: "8",
+        altKeys: ["*"],
+        shift: true,
+        cmd: "insertUnorderedList",
+    },
+    {
+        code: "Period",
+        key: ".",
+        altKeys: [">"],
+        shift: true,
+        cmd: "formatBlock",
+        val: "blockquote",
+    },
+    { code: "Backquote", key: "`", cmd: "inlineCode" },
+    {
+        code: "Backquote",
+        key: "`",
+        altKeys: ["~"],
+        shift: true,
+        cmd: "codeBlock",
+    },
+    { code: "Backslash", key: "\\", cmd: "removeFormat" },
     /* Ctrl+Alt+1 through Ctrl+Alt+6, one per level in headingLevels order. */
     ...headingLevels.map((level, index) => ({
         code: `Digit${index + 1}`,
+        key: String(index + 1),
         alt: true,
         cmd: "formatBlock",
         val: level,
@@ -42,9 +68,9 @@ const editingShortcuts = [
     { key: "z", cmd: "undo", label: "Undo" },
     { key: "y", cmd: "redo", label: "Redo" },
     { key: "z", shift: true, cmd: "redo", label: "Redo" },
-    { code: "KeyC", alt: true, cmd: "copyOutput" },
-    { code: "KeyP", alt: true, cmd: "preview" },
-    { code: "Slash", cmd: "help", label: "Keyboard shortcuts" },
+    { code: "KeyC", key: "c", alt: true, cmd: "copyOutput" },
+    { code: "KeyP", key: "p", alt: true, cmd: "preview" },
+    { code: "Slash", key: "/", cmd: "help", label: "Keyboard shortcuts" },
 ];
 
 function matchesShortcut(shortcut, event) {
@@ -55,9 +81,14 @@ function matchesShortcut(shortcut, event) {
         return false;
     }
 
-    const chord = shortcut.code
-        ? shortcut.code === event.code
-        : shortcut.key === event.key.toLowerCase();
+    const eventKey = (event.key || "").toLowerCase();
+    const codeMatch = Boolean(shortcut.code && shortcut.code === event.code);
+    const keyMatch = Boolean(
+        shortcut.key &&
+            (shortcut.key === eventKey ||
+                (shortcut.altKeys && shortcut.altKeys.includes(eventKey))),
+    );
+    const chord = shortcut.code ? codeMatch || keyMatch : keyMatch;
 
     return (
         chord &&

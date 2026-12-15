@@ -13,21 +13,32 @@
 const editorMain = document.querySelector("main");
 
 /*
- * The resting width: an 840px main cap leaves an 800px card after the 20px
- * side gutters, which is the width the preview dialog opens at. The card
- * cannot be dragged narrower than this.
+ * The resting width is 840px (an 800px card after the 20px side gutters),
+ * while the lower bound allows narrowing down to 360px (320px card).
  */
-const MIN_MAIN_MAX_WIDTH = 840;
+const DEFAULT_MAIN_MAX_WIDTH = 840;
+const MIN_MAIN_MAX_WIDTH = 360;
+const SAVED_DRAWER_WIDTH = 380;
+
+function availableViewportWidth() {
+    const drawerOffset =
+        document.body.classList.contains("saved-drawer-open") &&
+        window.innerWidth >= 900
+            ? SAVED_DRAWER_WIDTH
+            : 0;
+
+    return Math.max(MIN_MAIN_MAX_WIDTH, window.innerWidth - drawerOffset);
+}
 
 function clampMainWidth(width) {
-    const upper = Math.max(MIN_MAIN_MAX_WIDTH, window.innerWidth);
+    const upper = availableViewportWidth();
 
     return Math.round(Math.min(Math.max(MIN_MAIN_MAX_WIDTH, width), upper));
 }
 
 function persistEditorWidth(width) {
     try {
-        if (width === null || width <= MIN_MAIN_MAX_WIDTH) {
+        if (width === null || Math.round(width) === DEFAULT_MAIN_MAX_WIDTH) {
             window.localStorage.removeItem(storageKeys.editorWidth);
         } else {
             window.localStorage.setItem(
@@ -40,13 +51,25 @@ function persistEditorWidth(width) {
     }
 }
 
+function setLayoutWidth(width) {
+    if (width === null) {
+        editorMain.style.removeProperty("max-width");
+        document.documentElement.style.removeProperty("--layout-max-width");
+        return;
+    }
+
+    const px = `${width}px`;
+    editorMain.style.maxWidth = px;
+    document.documentElement.style.setProperty("--layout-max-width", px);
+}
+
 function restoreEditorWidth() {
     try {
         const raw = window.localStorage.getItem(storageKeys.editorWidth);
         const parsed = parseFloat(raw);
 
-        if (Number.isFinite(parsed) && parsed > MIN_MAIN_MAX_WIDTH) {
-            editorMain.style.maxWidth = `${clampMainWidth(parsed)}px`;
+        if (Number.isFinite(parsed) && parsed >= MIN_MAIN_MAX_WIDTH) {
+            setLayoutWidth(clampMainWidth(parsed));
         }
     } catch {
         /* Ignore unreadable storage. */
@@ -54,7 +77,7 @@ function restoreEditorWidth() {
 }
 
 function resetEditorWidth() {
-    editorMain.style.removeProperty("max-width");
+    setLayoutWidth(null);
     persistEditorWidth(null);
 }
 
@@ -105,7 +128,7 @@ for (const handle of document.querySelectorAll(".resize-handle")) {
             const dx = moveEvent.clientX - startX;
 
             currentWidth = clampMainWidth(startMax + 2 * sign * dx);
-            editorMain.style.maxWidth = `${currentWidth}px`;
+            setLayoutWidth(currentWidth);
         };
 
         const up = () => {

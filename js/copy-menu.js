@@ -60,10 +60,12 @@ function flashCopyButton() {
 
     for (const button of copyButtons) {
         if (!button) continue;
+        const label = button.querySelector(".copy-label") ?? button;
+
         if (!button.dataset.defaultLabel) {
-            button.dataset.defaultLabel = button.textContent.trim();
+            button.dataset.defaultLabel = label.textContent.trim();
         }
-        button.textContent = "Copied";
+        label.textContent = "Copied";
         button.classList.add("is-copied");
     }
 
@@ -71,7 +73,9 @@ function flashCopyButton() {
         copyFeedbackTimer = null;
         for (const button of copyButtons) {
             if (!button) continue;
-            button.textContent = button.dataset.defaultLabel;
+            const label = button.querySelector(".copy-label") ?? button;
+
+            label.textContent = button.dataset.defaultLabel;
             button.classList.remove("is-copied");
         }
     }, copyFeedbackDelay);
@@ -85,7 +89,10 @@ function flashCopyButton() {
 async function copyOutput() {
     const text = serializedBody();
 
-    if (text === "") return;
+    if (text === "") {
+        showNotice("Nothing to copy yet.");
+        return;
+    }
 
     let copied = false;
 

@@ -12,7 +12,7 @@
  * an import the same file back.
  */
 const savedNameLimit = 120;
-const savedPreviewLimit = 90;
+const savedPreviewLimit = 160;
 
 function newRecordId() {
     return crypto.randomUUID
@@ -168,71 +168,84 @@ function savedPreview(html) {
     return savedPreviewFromText(savedPlainText(html));
 }
 
-const savedSearchThreshold = 5;
+const savedSearchThreshold = 1;
 let renderingSavedMenu = false;
+
+const savedIcons = {
+    rename: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`,
+    update: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>`,
+    remove: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+};
 
 function savedRow(record, entryEmpty, previewText = savedPreview(record.html)) {
     const item = document.createElement("li");
-    const insert = document.createElement("button");
+    const top = document.createElement("div");
     const name = document.createElement("span");
-    const preview = document.createElement("span");
     const controls = document.createElement("div");
-    const insertAtCaret = document.createElement("button");
     const rename = document.createElement("button");
     const update = document.createElement("button");
     const remove = document.createElement("button");
+    const preview = document.createElement("p");
+    const actions = document.createElement("div");
+    const insertAtCaret = document.createElement("button");
+    const insert = document.createElement("button");
 
     item.className = "saved-item";
 
-    insert.type = "button";
-    insert.className = "saved-insert";
-    insert.dataset.id = record.id;
-    insert.title = `Replace current entry with "${record.name}"`;
+    top.className = "saved-card-top";
 
     name.className = "saved-name";
     name.textContent = record.name;
 
-    preview.className = "saved-preview";
-    preview.textContent = previewText;
-
-    insert.append(name, preview);
-
     controls.className = "saved-row-controls";
-
-    insertAtCaret.type = "button";
-    insertAtCaret.className = "saved-row-btn saved-caret-insert";
-    insertAtCaret.dataset.id = record.id;
-    insertAtCaret.textContent = "+";
-    insertAtCaret.setAttribute("aria-label", `Insert "${record.name}" at cursor`);
-    insertAtCaret.title = "Insert at cursor";
 
     rename.type = "button";
     rename.className = "saved-row-btn saved-rename";
     rename.dataset.id = record.id;
-    rename.textContent = "✎";
+    rename.innerHTML = savedIcons.rename;
     rename.setAttribute("aria-label", `Rename "${record.name}"`);
     rename.title = "Rename";
 
     update.type = "button";
     update.className = "saved-row-btn saved-update";
     update.dataset.id = record.id;
-    update.textContent = "↻";
+    update.innerHTML = savedIcons.update;
     update.disabled = entryEmpty;
     update.setAttribute(
         "aria-label",
         `Update "${record.name}" with current entry`,
     );
-    update.title = "Update with current entry";
+    update.title = "Overwrite with current draft";
 
     remove.type = "button";
     remove.className = "saved-row-btn saved-delete";
     remove.dataset.id = record.id;
-    remove.textContent = "✕";
+    remove.innerHTML = savedIcons.remove;
     remove.setAttribute("aria-label", `Delete "${record.name}"`);
     remove.title = "Delete";
 
-    controls.append(insertAtCaret, rename, update, remove);
-    item.append(insert, controls);
+    controls.append(rename, update, remove);
+    top.append(name, controls);
+
+    preview.className = "saved-preview";
+    preview.textContent = previewText;
+
+    actions.className = "saved-card-actions";
+
+    insertAtCaret.type = "button";
+    insertAtCaret.className = "saved-action-chip primary saved-caret-insert";
+    insertAtCaret.dataset.id = record.id;
+    insertAtCaret.textContent = "Insert at cursor";
+    insertAtCaret.setAttribute("aria-label", `Insert "${record.name}" at cursor`);
+
+    insert.type = "button";
+    insert.className = "saved-action-chip saved-insert";
+    insert.dataset.id = record.id;
+    insert.textContent = "Replace draft";
+    insert.setAttribute("aria-label", `Replace current entry with "${record.name}"`);
+
+    actions.append(insertAtCaret, insert);
+    item.append(top, preview, actions);
 
     return item;
 }
@@ -263,6 +276,7 @@ function renderSavedMenu() {
 
         savedSearchRow.hidden = !showSearch;
         if (!showSearch) savedSearch.value = "";
+        if (savedCount) savedCount.textContent = String(records.length);
 
         const query = showSearch ? savedSearch.value.trim().toLowerCase() : "";
         const entries = records.map((record) => {
@@ -333,10 +347,15 @@ function renderSavedMenu() {
     }
 }
 
-function updateSavedToggleState(savedCount = readSaved().length) {
-    const disabled = editorIsEmpty() && savedCount === 0;
+function updateSavedToggleState(savedCountValue = readSaved().length) {
+    const disabled = editorIsEmpty() && savedCountValue === 0;
 
     savedToggle.disabled = disabled;
+
+    if (savedToggleCount) {
+        savedToggleCount.textContent = String(savedCountValue);
+        savedToggleCount.hidden = savedCountValue === 0;
+    }
 
     if (disabled && !savedMenu.hidden) {
         setSavedMenuOpen(false);
@@ -352,15 +371,25 @@ function setSavedMenuOpen(open, focusFirst = false) {
     }
 
     savedMenu.hidden = !open;
+    document.body.classList.toggle("saved-drawer-open", open);
     savedToggle.setAttribute("aria-expanded", String(open));
 
     if (open && focusFirst) {
         if (!savedSearchRow.hidden) {
             savedSearch.focus();
         } else {
-            (savedList.querySelector(".saved-insert") ?? savedSaveBtn).focus();
+            (
+                savedList.querySelector(".saved-caret-insert") ?? savedSaveBtn
+            ).focus();
         }
     }
+}
+
+if (savedCloseBtn) {
+    savedCloseBtn.addEventListener("click", () => {
+        setSavedMenuOpen(false);
+        savedToggle.focus();
+    });
 }
 
 savedSearch.addEventListener("input", () => {
@@ -479,8 +508,6 @@ function insertSavedMessage(id) {
 
     if (!record) return;
 
-    setSavedMenuOpen(false);
-
     const { html } = sanitizeEntryHtml(record.html);
 
     if (html === "") {
@@ -510,8 +537,6 @@ function insertSavedAtCaret(id) {
     const record = readSaved().find((entry) => entry.id === id);
 
     if (!record) return;
-
-    setSavedMenuOpen(false);
 
     const { html } = sanitizeEntryHtml(record.html);
 

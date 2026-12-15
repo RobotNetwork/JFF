@@ -61,8 +61,20 @@ closeOnBackdrop(settingsDialog, () => settingsDialog.close());
 
 /* Inline on the root, so it outranks both the dark and light palettes. */
 function applyAccent(hex) {
-    applyAccentRoot(hex);
-    accentInput.value = hex;
+    const normalized = hex.toLowerCase();
+
+    applyAccentRoot(normalized);
+    accentInput.value = normalized;
+    if (accentHex) accentHex.textContent = normalized;
+
+    if (accentSwatches) {
+        for (const swatch of accentSwatches.querySelectorAll("[data-accent]")) {
+            swatch.classList.toggle(
+                "is-selected",
+                swatch.dataset.accent.toLowerCase() === normalized,
+            );
+        }
+    }
 }
 
 function persistAccent(hex) {
@@ -103,6 +115,17 @@ accentInput.addEventListener("input", () => {
     persistAccent(accentInput.value);
 });
 
+if (accentSwatches) {
+    accentSwatches.addEventListener("click", (event) => {
+        const swatch = event.target.closest("[data-accent]");
+
+        if (!swatch) return;
+
+        applyAccent(swatch.dataset.accent);
+        persistAccent(swatch.dataset.accent);
+    });
+}
+
 accentResetBtn.addEventListener("click", resetAccent);
 
 /* ---------- Clear after copy ---------- */
@@ -135,3 +158,38 @@ clearAfterCopyInput.addEventListener("change", () => {
     setClearAfterCopy(clearAfterCopyInput.checked);
     persistClearAfterCopy(clearAfterCopyInput.checked);
 });
+
+/* ---------- Word & character count ---------- */
+
+let showWordCountEnabled = true;
+
+function setShowWordCount(enabled) {
+    showWordCountEnabled = enabled;
+    if (showWordCountInput) showWordCountInput.checked = enabled;
+    if (editorMeta) editorMeta.hidden = !enabled;
+    if (typeof render === "function" && enabled) render();
+}
+
+function persistShowWordCount(enabled) {
+    if (!storageAvailable()) return;
+
+    try {
+        window.localStorage.setItem(
+            storageKeys.showWordCount,
+            String(enabled),
+        );
+    } catch {
+        /* A full store is not worth interrupting the preference over. */
+    }
+}
+
+function restoreShowWordCount() {
+    setShowWordCount(readStoredEntry(storageKeys.showWordCount) !== "false");
+}
+
+if (showWordCountInput) {
+    showWordCountInput.addEventListener("change", () => {
+        setShowWordCount(showWordCountInput.checked);
+        persistShowWordCount(showWordCountInput.checked);
+    });
+}
