@@ -2066,15 +2066,6 @@ body.split-preview-open .resize-handle {
     background: var(--surface-elevated);
 }
 
-.settings-check {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 13px;
-    color: var(--muted);
-    cursor: pointer;
-}
-
 .tutorial-actions {
     margin: 0 0 0 auto;
 }

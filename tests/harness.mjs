@@ -247,16 +247,6 @@ export async function startApp() {
         await new Promise((r) => setTimeout(r, 50));
     }
 
-    /* Dismiss first-run tutorial dialog and mark it seen. */
-    await evaluate(() => {
-        if (tutorialDialog && tutorialDialog.open) {
-            tutorialDialog.close();
-        }
-        try {
-            localStorage.setItem("tutorial", "1");
-        } catch {}
-    });
-
     async function resetEditor(html = "") {
         await evaluate((initialHtml) => {
             for (const dialog of document.querySelectorAll("dialog[open]")) {

@@ -9,7 +9,6 @@ const storageKeys = {
     accent: "accent",
     clearAfterCopy: "clearAfterCopy",
     showWordCount: "showWordCount",
-    tutorialHidden: "tutorialHidden",
     editorWidth: "editorWidth",
 };
 
@@ -25,7 +24,6 @@ const legacyStorageKeys = {
     "jff.theme.v1": storageKeys.theme,
     "jff.accent.v1": storageKeys.accent,
     "jff.clearAfterCopy.v1": storageKeys.clearAfterCopy,
-    "jff.tutorialHidden.v1": storageKeys.tutorialHidden,
 };
 
 function migrateStorageKeys() {

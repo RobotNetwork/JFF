@@ -78,8 +78,6 @@ const tutorialCounter = document.getElementById("tutorialCounter");
 const tutorialClose = document.getElementById("tutorialClose");
 const tutorialBack = document.getElementById("tutorialBack");
 const tutorialNext = document.getElementById("tutorialNext");
-const tutorialHideInput = document.getElementById("tutorialHideInput");
-const tutorialStartInput = document.getElementById("tutorialStartInput");
 const tutorialOpenBtn = document.getElementById("tutorialOpenBtn");
 const tutorialCopyShortcut = document.getElementById("tutorialCopyShortcut");
 

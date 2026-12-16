@@ -27,9 +27,6 @@ function showSettingsPanel(name) {
 
 /* showModal throws on a dialog that is already open. */
 function openSettingsDialog() {
-    /* The tutorial checkbox is the inverse of the one in the walkthrough. */
-    syncTutorialPreference();
-
     if (!settingsDialog.open) settingsDialog.showModal();
 }
 

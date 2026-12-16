@@ -1,7 +1,6 @@
-/* First-run tutorial and the preference that suppresses it.
-   Load order matters: keep the <script> tag for this file after entry.js
-   (readStoredEntry) and dialogs.js (closeOnBackdrop), and before io.js, which
-   calls maybeShowTutorial at start-up. */
+/* On-demand walkthrough dialog opened from Settings.
+   Load order matters: keep the <script> tag for this file after dialogs.js
+   (closeOnBackdrop). */
 
 /* ---------- Tutorial ---------- */
 
@@ -10,39 +9,6 @@ const tutorialSteps = [
 ];
 
 let tutorialIndex = 0;
-
-/* The one stored preference: true means the walkthrough stays closed. */
-function tutorialIsHidden() {
-    return readStoredEntry(storageKeys.tutorialHidden) === "true";
-}
-
-/*
- * The checkbox in the tutorial and the one in Settings are two faces of the
- * same preference, so both are set from the value that was just chosen rather
- * than read back. A store that refuses the write still leaves the controls
- * showing what this visit chose; only the next page load loses it.
- */
-function setTutorialHidden(hidden) {
-    try {
-        if (hidden) {
-            window.localStorage.setItem(storageKeys.tutorialHidden, "true");
-        } else {
-            window.localStorage.removeItem(storageKeys.tutorialHidden);
-        }
-    } catch {
-        /* The walkthrough still works; only the choice is lost at reload. */
-    }
-
-    tutorialHideInput.checked = hidden;
-    tutorialStartInput.checked = !hidden;
-}
-
-function syncTutorialPreference() {
-    const hidden = tutorialIsHidden();
-
-    tutorialHideInput.checked = hidden;
-    tutorialStartInput.checked = !hidden;
-}
 
 /*
  * Steps are switched with the hidden attribute rather than rebuilt, so the
@@ -68,43 +34,21 @@ function showTutorialStep(index) {
 
 /*
  * showModal throws on a dialog that is already open, so reopening from the
- * Settings panel while the walkthrough is up only brings it forward. The
- * preference is re-read here because Settings can change it while closed.
+ * Settings panel while the walkthrough is up only brings it forward.
  */
 function openTutorial() {
-    syncTutorialPreference();
     showTutorialStep(0);
 
     if (!tutorialDialog.open) tutorialDialog.showModal();
 }
 
-/*
- * Only the start-up opening takes the caret into the editor when it closes.
- * One opened from Settings leaves focus where the native close puts it, on
- * the Settings button that launched it.
- */
-let focusEditorAfterClose = false;
 let openedTutorialFromSettings = false;
-
-function maybeShowTutorial() {
-    if (tutorialIsHidden()) return;
-
-    focusEditorAfterClose = true;
-    openTutorial();
-}
 
 tutorialDialog.addEventListener("close", () => {
     if (openedTutorialFromSettings) {
         openedTutorialFromSettings = false;
         settingsBtn.focus();
-    } else if (
-        focusEditorAfterClose &&
-        matchMedia("(pointer: fine)").matches
-    ) {
-        editor.focus();
     }
-
-    focusEditorAfterClose = false;
 });
 
 tutorialClose.addEventListener("click", () => {
@@ -125,9 +69,9 @@ tutorialNext.addEventListener("click", () => {
 });
 
 /*
- * The arrow keys move between steps while the dialog has focus. The
- * preference checkbox keeps its own arrow behaviour, and text inputs are
- * skipped for the same reason even though no step has one today.
+ * The arrow keys move between steps while the dialog has focus. Text inputs
+ * are skipped so they keep their own arrow behaviour even though no step has
+ * one today.
  */
 tutorialDialog.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -140,14 +84,6 @@ tutorialDialog.addEventListener("keydown", (event) => {
     );
 });
 
-tutorialHideInput.addEventListener("change", () => {
-    setTutorialHidden(tutorialHideInput.checked);
-});
-
-tutorialStartInput.addEventListener("change", () => {
-    setTutorialHidden(!tutorialStartInput.checked);
-});
-
 tutorialOpenBtn.addEventListener("click", () => {
     openedTutorialFromSettings = true;
 
@@ -157,5 +93,3 @@ tutorialOpenBtn.addEventListener("click", () => {
 });
 
 closeOnBackdrop(tutorialDialog, () => tutorialDialog.close());
-
-syncTutorialPreference();
